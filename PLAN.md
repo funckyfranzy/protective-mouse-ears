@@ -161,6 +161,13 @@ BOOT-Knopf auf der Platine = nächstes Muster. Muster und Helligkeit bleiben nac
 - Konsole: `sensor` zeigt Live-Werte, `auto an` / `auto aus` schaltet die Automatik.
   Muster von Hand wählen schaltet die Automatik aus.
 
+## Gehäuse (3D-Druck)
+
+`3d/cat-ears-box.scad`: Haarreif mit Ohren + parametrische Elektronik-Box (Details in [3d/README.md](3d/README.md)).
+- [x] Erste Version: Box hinter dem Ohr (unterer Bogen), USB-C nach unten, Kabelloch nach oben, Steckdeckel
+- [ ] Franzi misst aus: Haarreif-Form, Platinen + Kabel, wo die Box sitzen soll
+- [ ] Probedruck, Platinen einsetzen, nachjustieren
+
 ## Später: Muster-Editor
 
 Wenn die **Geometrie des Haarreifs mit Ohren** feststeht (Form, LED-Positionen, welche LED wo sitzt):
