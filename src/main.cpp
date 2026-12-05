@@ -341,6 +341,11 @@ static void sensorSchritt() {
 
   float a[3], g[3];
   if (!mpuLese(a, g)) return;
+  static int anlauf = 25;  // erste halbe Sekunde ignorieren, der Sensor liefert anfangs Unsinn
+  if (anlauf > 0) {
+    anlauf--;
+    return;
+  }
   float betrag = sqrtf(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
   aktivitaet = 0.95f * aktivitaet + 0.05f * fabsf(betrag - 1.0f);  // geglättet über ca. 0,4 s
   drehrate = sqrtf(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]);

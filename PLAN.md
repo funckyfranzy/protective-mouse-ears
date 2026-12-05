@@ -142,7 +142,8 @@ BOOT-Knopf auf der Platine = nächstes Muster. Muster und Helligkeit bleiben nac
 - [ ] Am Teststreifen anschauen und Kurven nachjustieren
 - [ ] Bluetooth-Steuerung + Steuer-Seite (GitHub Pages)
 - [x] Bewegungssensor in der Firmware (MPU-6050), Automatik ruhig ↔ Bewegung, Kopfdrehung → Zucken
-- [ ] Sensor anlöten, mit `sensor` Schwellwerte einstellen
+- [x] Sensor angelötet (SDA 8, SCL 7), wird erkannt, Ruhewert ca. 0,010 g
+- [ ] Mit `sensor` Schwellwerte beim Gehen / Kopfdrehen einstellen
 
 ### Bewegungssensor MPU-6050 (GY-521) anschließen
 
