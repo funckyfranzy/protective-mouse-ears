@@ -71,6 +71,7 @@ int aktuell = -1;     // Index des laufenden Musters
 int einmal = -1;      // Index eines gerade ausgelösten einmaligen Musters, sonst -1
 uint32_t startAktuell = 0, startEinmal = 0;
 uint8_t helligkeit = 60;  // Prozent
+bool gestoppt = false;    // "stopp": LEDs aus, bis wieder ein Muster gewählt wird
 Preferences prefs;
 
 // Automatik (Bewegungssensor)
@@ -312,7 +313,20 @@ static void setzeMuster(int i, bool speichern = true) {
   if (speichern) prefs.putString("muster", alleMuster[i].name);
 }
 
+static void stopp() {
+  gestoppt = true;
+  einmal = -1;
+  Serial.println("> Gestoppt, LEDs aus. Weiter mit: start, weiter oder einem Musternamen");
+}
+
+static void weiterNachStopp() {
+  if (!gestoppt) return;
+  gestoppt = false;
+  Serial.println("> LEDs wieder an");
+}
+
 static void naechstesMuster() {
+  weiterNachStopp();
   int n = alleMuster.size();
   for (int k = 1; k <= n; k++) {
     int i = (aktuell + k) % n;
@@ -330,6 +344,7 @@ static void setzeAutomatik(bool an) {
 
 // Von Hand gewählt: Automatik aus, damit sie das Muster nicht gleich wieder ändert
 static void manuell(int i) {
+  weiterNachStopp();
   if (i >= 0 && !alleMuster[i].einmalig && autom.an) setzeAutomatik(false);
   setzeMuster(i);
 }
@@ -394,6 +409,7 @@ static void hilfe() {
   Serial.println("  liste          alle Muster anzeigen");
   Serial.println("  <name>         Muster starten (einmalige Muster werden ausgeloest)");
   Serial.println("  weiter         naechstes Muster");
+  Serial.println("  stopp          LEDs aus (start = wieder an)");
   Serial.println("  hell <0-100>   Helligkeit in Prozent");
   Serial.println("  auto an|aus    Automatik per Bewegungssensor");
   Serial.println("  sensor         Messwerte live anzeigen (Enter = aus)");
@@ -408,6 +424,12 @@ static void befehl(String z) {
     for (auto& m : alleMuster)
       Serial.printf("  %s%s\n", m.name.c_str(), m.einmalig ? "  (einmalig)" : "");
     return;
+  }
+  if (z == "stopp" || z == "stop" || z == "aus") return stopp();
+  if (z == "start" || z == "an") {
+    if (!gestoppt) return (void)Serial.println("> Laeuft schon");
+    weiterNachStopp();
+    return setzeMuster(aktuell, false);
   }
   if (z == "weiter") {
     if (autom.an) setzeAutomatik(false);
@@ -427,7 +449,8 @@ static void befehl(String z) {
     Serial.printf("LEDs: %d, Muster: %s, Helligkeit: %d %%, Muster gesamt: %d\n", anzahl,
                   aktuell >= 0 ? alleMuster[aktuell].name.c_str() : "-", helligkeit,
                   (int)alleMuster.size());
-    Serial.printf("Sensor: %s, Automatik: %s, Zustand: %s\n", sensorDa ? "ja" : "nein",
+    if (gestoppt) Serial.println("LEDs: gestoppt (start = wieder an)");
+  Serial.printf("Sensor: %s, Automatik: %s, Zustand: %s\n", sensorDa ? "ja" : "nein",
                   autom.an ? "an" : "aus", inBewegung ? "Bewegung" : "ruhig");
     return;
   }
@@ -518,6 +541,10 @@ void loop() {
   letztesBild = jetzt;
 
   fill_solid(leds, anzahl, CRGB::Black);
+  if (gestoppt) {
+    FastLED.show();
+    return;
+  }
   if (aktuell >= 0) maleMuster(alleMuster[aktuell], jetzt - startAktuell, false);
   if (einmal >= 0) {
     float t = jetzt - startEinmal;

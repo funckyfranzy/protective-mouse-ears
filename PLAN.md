@@ -134,7 +134,7 @@ cd ~/ProtectiveMouseEars
 .venv/bin/pio device monitor --echo         # Konsole: Befehle eintippen, Beenden mit Strg+C
 ```
 
-Befehle in der Konsole: `hilfe`, `liste`, `<mustername>`, `weiter`, `hell 40`, `info`.
+Befehle in der Konsole: `hilfe`, `liste`, `<mustername>`, `weiter`, `stopp`, `start`, `hell 40`, `info`.
 BOOT-Knopf auf der Platine = nächstes Muster. Muster und Helligkeit bleiben nach dem Ausschalten gespeichert.
 
 - [x] Grundgerüst: JSON-Muster, Zonen, Farben (Gamma-korrigiert), Strombegrenzung, Speichern
