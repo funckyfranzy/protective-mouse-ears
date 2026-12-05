@@ -77,13 +77,14 @@ Preferences prefs;
 struct Automatik {
   bool an = true;
   int ruhig = -1, bewegung = -1, drehung = -1;  // Muster-Indizes
-  float schwelleBewegung = 0.04f;  // g, geglättete Abweichung von der Schwerkraft
+  float schwelleBewegung = 0.02f;  // g, geglättete Abweichung von der Schwerkraft
   float schwelleDrehung = 150;     // Grad pro Sekunde
   float ruhigNachMs = 8000;        // so lange still, bis es wieder "ruhig" ist
 } autom;
 
 bool sensorDa = false;
 bool sensorAusgabe = false;  // Messwerte auf der Konsole zeigen
+uint32_t sensorAusgabeStart = 0;
 float aktivitaet = 0, drehrate = 0;
 bool inBewegung = false;
 uint32_t letzteBewegung = 0, letzteDrehung = 0;
@@ -190,7 +191,7 @@ static bool ladeMuster(const char* text, String& fehler) {
   autom.ruhig = index(a["ruhig"] | "");
   autom.bewegung = index(a["bewegung"] | "");
   autom.drehung = index(a["kopfdrehung"] | "");
-  autom.schwelleBewegung = a["schwelle_bewegung"] | 0.04f;
+  autom.schwelleBewegung = a["schwelle_bewegung"] | 0.02f;
   autom.schwelleDrehung = a["schwelle_drehung"] | 150.0f;
   autom.ruhigNachMs = (a["ruhig_nach_s"] | 8.0f) * 1000;
   return true;
@@ -347,7 +348,12 @@ static void sensorSchritt() {
     return;
   }
   float betrag = sqrtf(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
-  aktivitaet = 0.95f * aktivitaet + 0.05f * fabsf(betrag - 1.0f);  // geglättet über ca. 0,4 s
+  // Grundwert der Schwerkraft langsam mitführen (ca. 2 s). Je nach Lage misst der Sensor die
+  // Schwerkraft ein paar Prozent daneben, das soll nicht als Bewegung zählen.
+  static float grund = -1;
+  if (grund < 0) grund = betrag;
+  grund = 0.99f * grund + 0.01f * betrag;
+  aktivitaet = 0.95f * aktivitaet + 0.05f * fabsf(betrag - grund);  // geglättet über ca. 0,4 s
   drehrate = sqrtf(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]);
 
   if (aktivitaet > autom.schwelleBewegung) letzteBewegung = jetzt;
@@ -364,7 +370,11 @@ static void sensorSchritt() {
     if (autom.an) setzeMuster(autom.drehung, false);
   }
 
-  if (sensorAusgabe && jetzt - letzteAusgabe > 200) {
+  if (sensorAusgabe && jetzt - sensorAusgabeStart > 60000) {
+    sensorAusgabe = false;
+    Serial.println("> Live-Werte aus (nach 60 s automatisch)");
+  }
+  if (sensorAusgabe && jetzt - letzteAusgabe > 500) {
     letzteAusgabe = jetzt;
     Serial.printf("aktiv %.3f g (Schwelle %.3f)  dreh %4.0f Grad/s (Schwelle %.0f)  %s\n",
                   aktivitaet, autom.schwelleBewegung, drehrate, autom.schwelleDrehung,
@@ -386,7 +396,7 @@ static void hilfe() {
   Serial.println("  weiter         naechstes Muster");
   Serial.println("  hell <0-100>   Helligkeit in Prozent");
   Serial.println("  auto an|aus    Automatik per Bewegungssensor");
-  Serial.println("  sensor         Messwerte live anzeigen (nochmal eintippen = aus)");
+  Serial.println("  sensor         Messwerte live anzeigen (Enter = aus)");
   Serial.println("  info           Status");
 }
 
@@ -408,7 +418,9 @@ static void befehl(String z) {
   if (z == "auto aus") return setzeAutomatik(false);
   if (z == "sensor") {
     if (!sensorDa) return (void)Serial.println("! Kein Bewegungssensor gefunden (Verkabelung?)");
-    sensorAusgabe = !sensorAusgabe;
+    sensorAusgabe = true;
+    sensorAusgabeStart = millis();
+    Serial.println("> Live-Werte an. Beenden: Enter druecken (oder nach 60 s automatisch)");
     return;
   }
   if (z == "info") {
@@ -475,6 +487,12 @@ void loop() {
   // Serielle Befehle
   while (Serial.available()) {
     char c = Serial.read();
+    if (sensorAusgabe) {  // jede Taste beendet die Live-Werte
+      sensorAusgabe = false;
+      zeile = "";
+      Serial.println("> Live-Werte aus");
+      continue;
+    }
     if (c == '\n' || c == '\r') {
       befehl(zeile);
       zeile = "";
