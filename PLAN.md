@@ -150,8 +150,8 @@ BOOT-Knopf auf der Platine = nächstes Muster. Muster und Helligkeit bleiben nac
 |---|---|
 | VCC | **3.3** |
 | GND | **G** |
-| SCL | **6** |
-| SDA | **5** |
+| SCL | **7** |
+| SDA | **8** (die blaue LED auf der Platine flackert dabei mit, das ist normal) |
 | AD0, INT, XDA, XCL | frei lassen |
 
 - Kabel kurz halten (unter ca. 20 cm), I²C mag keine langen Leitungen

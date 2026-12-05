@@ -16,8 +16,8 @@
 
 #define LED_PIN 4
 #define KNOPF_PIN 9  // BOOT-Knopf auf der Platine
-#define SDA_PIN 5    // MPU-6050
-#define SCL_PIN 6
+#define SDA_PIN 8    // MPU-6050 (GPIO 8 = auch blaue LED auf der Platine)
+#define SCL_PIN 7
 #define MPU_ADDR 0x68
 #define MAX_LEDS 400
 #define FRAME_MS 16   // ca. 60 Bilder pro Sekunde
