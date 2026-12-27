@@ -112,6 +112,7 @@ struct Automatik {
 bool sensorDa = false;
 bool sensorAusgabe = false;  // Messwerte auf der Konsole zeigen
 uint32_t sensorAusgabeStart = 0;
+bool rohAusgabe = false;  // "aufnahme": Rohdaten 50x pro Sekunde (für tools/aufnahme.py)
 float aktivitaet = 0, drehrate = 0;
 bool inBewegung = false;
 uint32_t letzteBewegung = 0, letzteDrehung = 0;
@@ -444,6 +445,9 @@ static void sensorSchritt() {
 
   float a[3], g[3];
   if (!mpuLese(a, g)) return;
+  if (rohAusgabe)
+    Serial.printf("R,%lu,%.4f,%.4f,%.4f,%.2f,%.2f,%.2f\n", (unsigned long)jetzt, a[0], a[1], a[2], g[0],
+                  g[1], g[2]);
   static int anlauf = 25;  // erste halbe Sekunde ignorieren, der Sensor liefert anfangs Unsinn
   if (anlauf > 0) {
     anlauf--;
@@ -523,6 +527,7 @@ static void hilfe() {
   Serial.println("  farbe <wert>   eine Farbe, z. B. farbe #EB6F83 oder farbe rosa");
   Serial.println("  auto an|aus    Automatik per Bewegungssensor");
   Serial.println("  sensor         Messwerte live anzeigen (Enter = aus)");
+  Serial.println("  aufnahme       Rohdaten fuer tools/aufnahme.py (Enter = aus)");
   Serial.println("  info           Status");
 }
 
@@ -586,6 +591,12 @@ static void befehl(String z) {
     sensorAusgabe = true;
     sensorAusgabeStart = millis();
     Serial.println("> Live-Werte an. Beenden: Enter druecken (oder nach 60 s automatisch)");
+    return;
+  }
+  if (z == "aufnahme") {
+    if (!sensorDa) return (void)Serial.println("! Kein Bewegungssensor gefunden (Verkabelung?)");
+    Serial.println("> Aufnahme: R,Zeit_ms,ax_g,ay_g,az_g,gx_dps,gy_dps,gz_dps (Enter = Ende)");
+    rohAusgabe = true;
     return;
   }
   if (z == "info") {
@@ -746,8 +757,8 @@ void loop() {
   // Serielle Befehle
   while (Serial.available()) {
     char c = Serial.read();
-    if (sensorAusgabe) {  // jede Taste beendet die Live-Werte
-      sensorAusgabe = false;
+    if (sensorAusgabe || rohAusgabe) {  // jede Taste beendet Live-Werte und Aufnahme
+      sensorAusgabe = rohAusgabe = false;
       zeile = "";
       Serial.println("> Live-Werte aus");
       continue;

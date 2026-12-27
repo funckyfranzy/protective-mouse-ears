@@ -18,10 +18,12 @@ Muster werden per **WLAN vom Handy** gewechselt (kein Taster nötig).
 - [ ] Test ohne Laptop: Powerbank + Handy
 
 ### 2. Bewegungssensor verbessern
-- [ ] Firmware-Befehl `aufnahme`: Rohdaten (50 pro Sekunde) als Tabelle über USB
+- [x] Firmware-Befehl `aufnahme` + Aufnahme-Programm `tools/aufnahme.py` (speichert nach `messungen/`)
 - [ ] Franzi nimmt Gesten auf, je ca. 10 s: still sitzen, gehen, Kopf langsam drehen,
       Kopf ruckartig drehen, nicken, Kopf schütteln
 - [ ] Claude wertet aus und baut Erkennung pro Geste, jede Geste bekommt ein Muster
+
+- [ ] **Ohrenzucken verbessern** (Franzi ist noch nicht ganz zufrieden)
 
 ### 3. Später: Muster-Editor
 - [ ] Kleine App (Handy/Laptop) zum Muster-Bauen, Vorschau, per Bluetooth direkt an die Ohren
