@@ -53,7 +53,7 @@ struct Strang {
   int von, bis;  // inklusive; von > bis heißt rückwärts
 };
 
-enum Effekt { FLAECHE, WELLE, FUNKELN, REGENBOGEN };
+enum Effekt { FLAECHE, WELLE, FUNKELN, REGENBOGEN, BLASE };
 
 struct Ebene {
   std::vector<Strang> straenge;
@@ -68,6 +68,11 @@ struct Ebene {
   float wiederholungen = 1;     // nur für regenbogen: wie oft der Regenbogen auf den Strang passt
   bool addieren = false;        // true = auf die Ebenen darunter addieren statt sie zu ersetzen
   bool abdunkeln = false;       // true = Ebenen darunter abdunkeln (100 % = schwarz), Farbe egal
+  std::vector<float> ruhe;      // nur für blase: LED-Nummern, an denen die Blasen bei geradem Kopf sitzen
+  float breite = 5;             // nur für blase: Größe einer Blase in LEDs
+  float ledsProGrad = 0.5;      // nur für blase: wie weit die Blasen pro Grad Neigung wandern
+  float folgen = 0.15;          // nur für blase: wie schnell sie folgen (1 = sofort, kleiner = träger)
+  mutable std::vector<float> pos;  // nur für blase: aktuelle Lage der Blasen
 };
 
 struct Muster {
@@ -116,6 +121,7 @@ struct Automatik {
   float schwelleDrehung = 250;      // Grad/s um die Dreh-Achse: ruckartige Kopfdrehung
   float schwelleSchuetteln = 80;    // Grad/s, 3 Richtungswechsel in 1,2 s
   float schwelleNicken = 80;        // Grad/s um die Nick-Achse
+  float neigungNull = -152.6;       // Lage der Schwerkraft (Winkel in der y-z-Ebene) bei geradem Kopf
   float ruhigNachMs = 8000;         // so lange keine Bewegung, bis es wieder "ruhig" ist
   int achseDrehen = 1, achseNicken = 2;  // 0 = x, 1 = y, 2 = z (hängt vom Einbau des Sensors ab)
   std::vector<int> ruhigListe, bewegungListe;  // zur Auswahl in der App ("ruhig <name>")
@@ -129,6 +135,8 @@ bool sensorAusgabe = false;  // Messwerte auf der Konsole zeigen
 uint32_t sensorAusgabeStart = 0;
 bool rohAusgabe = false;  // "aufnahme": Rohdaten 50x pro Sekunde (für tools/aufnahme.py)
 float aktivitaet = 0, drehrate = 0, gierRate = 0, nickRate = 0;
+float neigung = 0;  // seitliche Neigung des Kopfes in Grad, 0 = gerade
+float lageWinkel = 0;  // Winkel der Schwerkraft in der y-z-Ebene (geglättet), für den Befehl gerade
 float gyroNull[3] = {0, 0, 0};  // Nullpunkt des Gyros, wird in Ruhe nachgeführt
 bool inBewegung = false;
 uint32_t letzteBewegung = 0, letzteDrehung = 0, letztesSchuetteln = 0, letztesNicken = 0;
@@ -212,6 +220,7 @@ static bool ladeMuster(const char* text, String& fehler) {
       e.effekt = !strcmp(eff, "welle")        ? WELLE
                  : !strcmp(eff, "funkeln")    ? FUNKELN
                  : !strcmp(eff, "regenbogen") ? REGENBOGEN
+                 : !strcmp(eff, "blase")      ? BLASE
                                               : FLAECHE;
       const char* r = ej["richtung"] | "zur_spitze";
       e.rueckwaerts = !strcmp(r, "zur_mitte") || !strcmp(r, "rueckwaerts");
@@ -222,6 +231,12 @@ static bool ladeMuster(const char* text, String& fehler) {
       e.wiederholungen = ej["wiederholungen"] | 1.0f;
       e.addieren = ej["addieren"] | false;
       e.abdunkeln = ej["abdunkeln"] | false;
+      for (JsonVariantConst r : ej["ruhe"].as<JsonArrayConst>()) e.ruhe.push_back(r | 0.0f);
+      if (e.effekt == BLASE && e.ruhe.empty()) e.ruhe.push_back(anzahl / 2);
+      e.pos = e.ruhe;
+      e.breite = max(1.0f, ej["breite"] | 5.0f);
+      e.ledsProGrad = ej["leds_pro_grad"] | 0.5f;
+      e.folgen = constrain(ej["folgen"] | 0.15f, 0.01f, 1.0f);
 
       if (e.effekt == WELLE) m.laenge = max(m.laenge, m.dauer + e.versatz);
       m.ebenen.push_back(e);
@@ -304,6 +319,7 @@ static bool ladeMuster(const char* text, String& fehler) {
   };
   autom.achseDrehen = achse(a["achse_drehen"] | "y", 1);
   autom.achseNicken = achse(a["achse_nicken"] | "z", 2);
+  autom.neigungNull = prefs.getFloat("neigung0", a["neigung_null"] | -152.6f);
   return true;
 }
 
@@ -368,6 +384,12 @@ static Farbe farbeBei(const Ebene& e, float p) {
 
 static void maleMuster(const Muster& m, float t, bool addieren) {
   for (const Ebene& e : m.ebenen) {
+    if (e.effekt == BLASE) {  // Blasen wandern mit der Neigung, leicht träge
+      for (size_t b = 0; b < e.pos.size(); b++) {
+        float ziel = constrain(e.ruhe[b] + neigung * e.ledsProGrad, 0.0f, (float)(anzahl - 1));
+        e.pos[b] += (ziel - e.pos[b]) * e.folgen;
+      }
+    }
     for (const Strang& s : e.straenge) {
       int n = abs(s.bis - s.von) + 1;
       for (int i = 0; i < n; i++) {
@@ -382,6 +404,14 @@ static void maleMuster(const Muster& m, float t, bool addieren) {
           if (tt < 0) tt += m.dauer;
         }
         float h = werteKurve(e.kurve, tt);
+
+        if (e.effekt == BLASE) {  // weicher Buckel um jede Blase
+          float naechste = 1e9;
+          for (float bp : e.pos) naechste = min(naechste, fabsf(idx - bp));
+          float x = naechste / (e.breite / 2);
+          if (x >= 1) continue;
+          h *= 0.5f * (1 + cosf(PI * x));
+        }
 
         if (e.effekt == FUNKELN) {
           if (funkenSteigt[idx]) {
@@ -591,6 +621,14 @@ static void sensorSchritt() {
   }
   for (int i = 0; i < 3; i++) g[i] -= gyroNull[i];
 
+  // Seitliche Neigung: Die x-Achse zeigt nach vorn, Neigen zur Seite dreht die Schwerkraft in der y-z-Ebene
+  float winkel = atan2f(a[2], a[1]) * 180 / PI;
+  float roh = winkel - autom.neigungNull;
+  while (roh > 180) roh -= 360;
+  while (roh < -180) roh += 360;
+  neigung = 0.7f * neigung + 0.3f * roh;  // etwas glätten, sonst zittert es
+  lageWinkel = autom.neigungNull + neigung;
+
   float betrag = sqrtf(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
   // Grundwert der Schwerkraft langsam mitführen (ca. 2 s). Je nach Lage misst der Sensor die
   // Schwerkraft ein paar Prozent daneben, das soll nicht als Bewegung zählen.
@@ -690,8 +728,8 @@ static void sensorSchritt() {
   }
   if (sensorAusgabe && jetzt - letzteAusgabe > 500) {
     letzteAusgabe = jetzt;
-    Serial.printf("aktiv %.3f g (%d%% von 3 s)  drehen %+5.0f  nicken %+5.0f Grad/s  %s\n", aktivitaet,
-                  bewAnz ? 100 * bewSumme / bewAnz : 0, gierRate, nickRate,
+    Serial.printf("aktiv %.3f g (%d%% von 3 s)  drehen %+5.0f  nicken %+5.0f Grad/s  neigung %+4.0f Grad  %s\n",
+                  aktivitaet, bewAnz ? 100 * bewSumme / bewAnz : 0, gierRate, nickRate, neigung,
                   inBewegung ? "BEWEGUNG" : "ruhig");
   }
 }
@@ -752,6 +790,7 @@ static void hilfe() {
   Serial.println("  bewegung <n>   welches Muster die Automatik beim Gehen zeigt");
   Serial.println("  sensor         Messwerte live anzeigen (Enter = aus)");
   Serial.println("  aufnahme       Rohdaten fuer tools/aufnahme.py (Enter = aus)");
+  Serial.println("  gerade         jetzige Kopfhaltung als 'gerade' speichern (fuer wasserwaage)");
   Serial.println("  info           Status");
 }
 
@@ -823,6 +862,13 @@ static void befehl(String z) {
     if (!sensorDa) return (void)Serial.println("! Kein Bewegungssensor gefunden (Verkabelung?)");
     Serial.println("> Aufnahme: R,Zeit_ms,ax_g,ay_g,az_g,gx_dps,gy_dps,gz_dps (Enter = Ende)");
     rohAusgabe = true;
+    return;
+  }
+  if (z == "gerade") {
+    autom.neigungNull = lageWinkel;
+    neigung = 0;
+    prefs.putFloat("neigung0", lageWinkel);
+    Serial.printf("> Kopf gerade gespeichert (%.1f Grad)\n", lageWinkel);
     return;
   }
   if (z == "info") {

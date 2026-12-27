@@ -84,6 +84,12 @@ Effekte:
 - `abdunkeln: true` (jeder Effekt): Ebene dunkelt das darunter ab statt zu leuchten – 100 % = schwarz, Farbe egal. Beispiel: Ohrenzucken als dunkler Schatten
 - `regenbogen`: knallige Regenbogenfarben wandern einmal pro `dauer` über den Strang, `farbe` wird ignoriert
   - `wiederholungen`: wie oft der ganze Regenbogen auf den Strang passt (Standard 1)
+- `blase`: leuchtende Blasen wie in einer Wasserwaage – sie wandern mit der seitlichen Kopfneigung zur höheren Seite (braucht den Bewegungssensor)
+  - `ruhe`: LED-Nummern, an denen die Blasen bei geradem Kopf sitzen, z. B. `[23, 52]` (Ohrspitzen)
+  - `breite`: Größe einer Blase in LEDs (Standard 5)
+  - `leds_pro_grad`: wie weit die Blasen pro Grad Neigung wandern (Standard 0.5)
+  - `folgen`: wie schnell sie der Neigung folgen, 1 = sofort, kleiner = träger (Standard 0.15)
+  - „Kopf gerade“ einstellen: Reif aufsetzen, Kopf gerade halten, Befehl `gerade` (wird gespeichert)
 
 ## Beispiele
 

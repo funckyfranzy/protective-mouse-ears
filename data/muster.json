@@ -145,6 +145,15 @@
       ]
     },
 
+    // Wasserwaage: zwei Luftblasen sitzen an den Ohrspitzen und wandern beim Neigen zur höheren Seite
+    "wasserwaage": {
+      "dauer": 1000,
+      "ebenen": [
+        { "zone": "alle", "farbe": "#0030FF", "effekt": "blase", "ruhe": [23, 52], "breite": 5,
+          "leds_pro_grad": 0.5, "folgen": 0.15 }
+      ]
+    },
+
     "ja": {
       "dauer": 900,
       "einmalig": true,

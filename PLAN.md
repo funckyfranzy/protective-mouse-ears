@@ -26,9 +26,13 @@ Muster werden per **WLAN vom Handy** gewechselt (kein Taster nötig).
 - [x] Neue Muster (27.12.): polarlicht (= ruhig), glimmen, gluehwuermchen, komet, konfetti, regenbogen
 - [x] Gehen im Takt: Muster „unterwegs“ + Schritt-Pulse abwechselnd rechts/links
 - [ ] Unterwegs testen: Schritte erkannt? Puls schön? Nicken/Schütteln/Zucken im Alltag?
-- [ ] Tricolore und Funkeln behalten oder rausnehmen?
+- [x] Tricolore entfernt, Funkeln überarbeitet und behalten
+- [x] Ohrenzucken neu: dunkler Schatten von der Spitze nach unten, erst links, dann rechts
+- [x] Neuer Effekt `blase` + Muster „wasserwaage“: zwei blaue Blasen an den Ohrspitzen wandern mit der
+      Kopfneigung; Befehl `gerade` speichert die Nulllage
+- [ ] Wasserwaage: Farbe, Größe, Weg und Trägheit festlegen; Einsatz (App/Automatik) entscheiden
 
-- [ ] **Ohrenzucken verbessern** (Franzi ist noch nicht ganz zufrieden)
+- [x] **Ohrenzucken verbessern** (erledigt 27.12.)
 
 ### 3. Später: Muster-Editor
 - [ ] Kleine App (Handy/Laptop) zum Muster-Bauen, Vorschau, per Bluetooth direkt an die Ohren
