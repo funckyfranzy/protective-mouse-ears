@@ -67,6 +67,7 @@ struct Ebene {
   uint8_t einblenden = 0;       // nur für funkeln: 0 = sofort an, sonst Helligkeitsschritt pro Bild beim Aufglimmen
   float wiederholungen = 1;     // nur für regenbogen: wie oft der Regenbogen auf den Strang passt
   bool addieren = false;        // true = auf die Ebenen darunter addieren statt sie zu ersetzen
+  bool abdunkeln = false;       // true = Ebenen darunter abdunkeln (100 % = schwarz), Farbe egal
 };
 
 struct Muster {
@@ -220,6 +221,7 @@ static bool ladeMuster(const char* text, String& fehler) {
       e.einblenden = constrain(ej["einblenden"] | 0, 0, 255);
       e.wiederholungen = ej["wiederholungen"] | 1.0f;
       e.addieren = ej["addieren"] | false;
+      e.abdunkeln = ej["abdunkeln"] | false;
 
       if (e.effekt == WELLE) m.laenge = max(m.laenge, m.dauer + e.versatz);
       m.ebenen.push_back(e);
@@ -397,6 +399,11 @@ static void maleMuster(const Muster& m, float t, bool addieren) {
             funken[idx] = scale8(funken[idx], e.abklingen);
           }
           h = max(h, funken[idx] / 255.0f);
+        }
+
+        if (e.abdunkeln) {  // dunkler Schatten über dem, was schon da ist
+          leds[idx].nscale8(255 - (uint8_t)(h * 255));
+          continue;
         }
 
         h = h * h;  // Helligkeit fürs Auge gleichmäßiger machen
