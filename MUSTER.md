@@ -77,6 +77,10 @@ Effekte:
 - `flaeche`: alle LEDs der Zone gleich (Standard)
 - `welle`: die Helligkeitskurve wandert über die LEDs, wie ein Lauflicht
 - `funkeln`: einzelne LEDs blitzen zufällig auf, `helligkeit` gibt die Grundhelligkeit vor
+  - `dichte`: wie viele Funken (Standard 0.01), `abklingen`: wie langsam ein Funke verglimmt (1–254, Standard 225)
+  - mehrere Farben bei `farbe`: jeder Funke bekommt zufällig eine davon (Konfetti)
+- `regenbogen`: knallige Regenbogenfarben wandern einmal pro `dauer` über den Strang, `farbe` wird ignoriert
+  - `wiederholungen`: wie oft der ganze Regenbogen auf den Strang passt (Standard 1)
 
 ## Beispiele
 

@@ -52,7 +52,7 @@ struct Strang {
   int von, bis;  // inklusive; von > bis heißt rückwärts
 };
 
-enum Effekt { FLAECHE, WELLE, FUNKELN };
+enum Effekt { FLAECHE, WELLE, FUNKELN, REGENBOGEN };
 
 struct Ebene {
   std::vector<Strang> straenge;
@@ -62,6 +62,8 @@ struct Ebene {
   bool rueckwaerts = false;
   float versatz = 0;  // ms, nur für welle
   float dichte = 0;   // nur für funkeln: Wahrscheinlichkeit pro LED und Bild
+  uint8_t abklingen = 225;      // nur für funkeln: wie schnell ein Funke verglimmt (größer = langsamer)
+  float wiederholungen = 1;     // nur für regenbogen: wie oft der Regenbogen auf den Strang passt
 };
 
 struct Muster {
@@ -76,6 +78,7 @@ struct Muster {
 
 CRGB leds[MAX_LEDS];
 uint8_t funken[MAX_LEDS];
+uint8_t funkenFarbe[MAX_LEDS];  // bei bunten Funken: welche Farbe aus der Liste
 int anzahl = 0;
 
 std::vector<Muster> alleMuster;
@@ -197,11 +200,16 @@ static bool ladeMuster(const char* text, String& fehler) {
       if (e.kurve.empty()) e.kurve.push_back({0, 1});
 
       const char* eff = ej["effekt"] | "flaeche";
-      e.effekt = !strcmp(eff, "welle") ? WELLE : !strcmp(eff, "funkeln") ? FUNKELN : FLAECHE;
+      e.effekt = !strcmp(eff, "welle")        ? WELLE
+                 : !strcmp(eff, "funkeln")    ? FUNKELN
+                 : !strcmp(eff, "regenbogen") ? REGENBOGEN
+                                              : FLAECHE;
       const char* r = ej["richtung"] | "zur_spitze";
       e.rueckwaerts = !strcmp(r, "zur_mitte") || !strcmp(r, "rueckwaerts");
       e.versatz = ej["versatz"] | (m.einmalig ? m.dauer / 2 : m.dauer);
       e.dichte = ej["dichte"] | 0.01f;
+      e.abklingen = constrain(ej["abklingen"] | 225, 1, 254);
+      e.wiederholungen = ej["wiederholungen"] | 1.0f;
 
       if (e.effekt == WELLE) m.laenge = max(m.laenge, m.dauer + e.versatz);
       m.ebenen.push_back(e);
@@ -334,14 +342,27 @@ static void maleMuster(const Muster& m, float t, bool addieren) {
         float h = werteKurve(e.kurve, tt);
 
         if (e.effekt == FUNKELN) {
-          if (random(10000) < e.dichte * 10000) funken[idx] = 255;
-          else funken[idx] = scale8(funken[idx], 225);
+          if (random(10000) < e.dichte * 10000) {
+            funken[idx] = 255;
+            funkenFarbe[idx] = random(e.farben.size());
+          } else {
+            funken[idx] = scale8(funken[idx], e.abklingen);
+          }
           h = max(h, funken[idx] / 255.0f);
         }
 
         h = h * h;  // Helligkeit fürs Auge gleichmäßiger machen
-        Farbe f = farbeBei(e, p);
-        CRGB px(f.r * h * 255 + 0.5f, f.g * h * 255 + 0.5f, f.b * h * 255 + 0.5f);
+        CRGB px;
+        if (e.effekt == REGENBOGEN) {
+          // Farbton wandert einmal pro "dauer" über den Strang
+          float phase = fmodf(t / m.dauer, 1.0f);
+          CRGB c = CHSV((uint8_t)((p * e.wiederholungen - phase) * 256), 255, 255);
+          px = CRGB(c.r * h + 0.5f, c.g * h + 0.5f, c.b * h + 0.5f);
+        } else {
+          Farbe f = (e.effekt == FUNKELN && e.farben.size() > 1) ? e.farben[funkenFarbe[idx] % e.farben.size()]
+                                                                 : farbeBei(e, p);
+          px = CRGB(f.r * h * 255 + 0.5f, f.g * h * 255 + 0.5f, f.b * h * 255 + 0.5f);
+        }
         if (addieren) leds[idx] += px;
         else leds[idx] = px;
       }
