@@ -103,19 +103,23 @@ Preferences prefs;
 // Automatik (Bewegungssensor)
 struct Automatik {
   bool an = true;
-  int ruhig = -1, bewegung = -1, drehung = -1;  // Muster-Indizes
-  float schwelleBewegung = 0.02f;  // g, geglättete Abweichung von der Schwerkraft
-  float schwelleDrehung = 150;     // Grad pro Sekunde
-  float ruhigNachMs = 8000;        // so lange still, bis es wieder "ruhig" ist
+  int ruhig = -1, bewegung = -1, drehung = -1, nicken = -1, schuetteln = -1;  // Muster-Indizes
+  float schwelleBewegung = 0.04f;   // g, geglättete Abweichung von der Schwerkraft (Gehen)
+  float schwelleDrehung = 250;      // Grad/s um die Dreh-Achse: ruckartige Kopfdrehung
+  float schwelleSchuetteln = 80;    // Grad/s, 3 Richtungswechsel in 1,2 s
+  float schwelleNicken = 80;        // Grad/s um die Nick-Achse
+  float ruhigNachMs = 8000;         // so lange keine Bewegung, bis es wieder "ruhig" ist
+  int achseDrehen = 1, achseNicken = 2;  // 0 = x, 1 = y, 2 = z (hängt vom Einbau des Sensors ab)
 } autom;
 
 bool sensorDa = false;
 bool sensorAusgabe = false;  // Messwerte auf der Konsole zeigen
 uint32_t sensorAusgabeStart = 0;
 bool rohAusgabe = false;  // "aufnahme": Rohdaten 50x pro Sekunde (für tools/aufnahme.py)
-float aktivitaet = 0, drehrate = 0;
+float aktivitaet = 0, drehrate = 0, gierRate = 0, nickRate = 0;
+float gyroNull[3] = {0, 0, 0};  // Nullpunkt des Gyros, wird in Ruhe nachgeführt
 bool inBewegung = false;
-uint32_t letzteBewegung = 0, letzteDrehung = 0;
+uint32_t letzteBewegung = 0, letzteDrehung = 0, letztesSchuetteln = 0, letztesNicken = 0;
 
 // ---------------------------------------------------------------- Laden
 
@@ -238,9 +242,18 @@ static bool ladeMuster(const char* text, String& fehler) {
   autom.ruhig = index(a["ruhig"] | "");
   autom.bewegung = index(a["bewegung"] | "");
   autom.drehung = index(a["kopfdrehung"] | "");
-  autom.schwelleBewegung = a["schwelle_bewegung"] | 0.02f;
-  autom.schwelleDrehung = a["schwelle_drehung"] | 150.0f;
+  autom.nicken = index(a["nicken"] | "");
+  autom.schuetteln = index(a["kopfschuetteln"] | "");
+  autom.schwelleBewegung = a["schwelle_bewegung"] | 0.04f;
+  autom.schwelleDrehung = a["schwelle_drehung"] | 250.0f;
+  autom.schwelleSchuetteln = a["schwelle_schuetteln"] | 80.0f;
+  autom.schwelleNicken = a["schwelle_nicken"] | 80.0f;
   autom.ruhigNachMs = (a["ruhig_nach_s"] | 8.0f) * 1000;
+  auto achse = [](const char* n, int standard) {
+    return n[0] == 'x' ? 0 : n[0] == 'y' ? 1 : n[0] == 'z' ? 2 : standard;
+  };
+  autom.achseDrehen = achse(a["achse_drehen"] | "y", 1);
+  autom.achseNicken = achse(a["achse_nicken"] | "z", 2);
   return true;
 }
 
@@ -437,6 +450,47 @@ static void manuell(int i) {
   setzeMuster(i);
 }
 
+// Verlauf der letzten ca. 1,6 s für die Gesten-Erkennung
+struct Probe {
+  uint32_t t;
+  float gier, nick;  // Drehrate um die Dreh- und die Nick-Achse
+};
+static Probe verlauf[64];
+static int verlaufPos = 0, verlaufAnz = 0;
+
+// Gehen: Anteil "aktiv" in den letzten ca. 3 s
+static bool bewFenster[128];
+static int bewPos = 0, bewAnz = 0, bewSumme = 0;
+
+static uint32_t nickBewegungen[4] = {0, 0, 0, 0};
+static int nickPos = 0;
+static uint32_t letzteNickBewegung = 0;
+
+template <typename F>
+static void fuerVerlauf(uint32_t jetzt, uint32_t fensterMs, F f) {  // älteste zuerst
+  for (int k = verlaufAnz - 1; k >= 0; k--) {
+    const Probe& p = verlauf[(verlaufPos - 1 - k + 64) % 64];
+    if (jetzt - p.t <= fensterMs) f(p);
+  }
+}
+
+static int richtungswechsel(bool gier, float schwelle, uint32_t jetzt, uint32_t fensterMs) {
+  int wechsel = 0, vorher = 0;
+  fuerVerlauf(jetzt, fensterMs, [&](const Probe& p) {
+    float w = gier ? p.gier : p.nick;
+    if (fabsf(w) < schwelle) return;
+    int richtung = w > 0 ? 1 : -1;
+    if (vorher && richtung != vorher) wechsel++;
+    vorher = richtung;
+  });
+  return wechsel;
+}
+
+static void geste(const char* name, int muster) {
+  Serial.printf("~ %s\n", name);
+  if (autom.an) setzeMuster(muster, false);
+}
+
 static void sensorSchritt() {
   static uint32_t letzteMessung = 0, letzteAusgabe = 0;
   uint32_t jetzt = millis();
@@ -448,11 +502,17 @@ static void sensorSchritt() {
   if (rohAusgabe)
     Serial.printf("R,%lu,%.4f,%.4f,%.4f,%.2f,%.2f,%.2f\n", (unsigned long)jetzt, a[0], a[1], a[2], g[0],
                   g[1], g[2]);
-  static int anlauf = 25;  // erste halbe Sekunde ignorieren, der Sensor liefert anfangs Unsinn
+
+  // Erste Sekunde: Sensor einschwingen lassen und Gyro-Nullpunkt messen
+  static int anlauf = 50;
   if (anlauf > 0) {
+    if (anlauf <= 25)
+      for (int i = 0; i < 3; i++) gyroNull[i] += g[i] / 25;
     anlauf--;
     return;
   }
+  for (int i = 0; i < 3; i++) g[i] -= gyroNull[i];
+
   float betrag = sqrtf(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
   // Grundwert der Schwerkraft langsam mitführen (ca. 2 s). Je nach Lage misst der Sensor die
   // Schwerkraft ein paar Prozent daneben, das soll nicht als Bewegung zählen.
@@ -461,18 +521,69 @@ static void sensorSchritt() {
   grund = 0.99f * grund + 0.01f * betrag;
   aktivitaet = 0.95f * aktivitaet + 0.05f * fabsf(betrag - grund);  // geglättet über ca. 0,4 s
   drehrate = sqrtf(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]);
+  gierRate = g[autom.achseDrehen];
+  nickRate = g[autom.achseNicken];
 
-  if (aktivitaet > autom.schwelleBewegung) letzteBewegung = jetzt;
-  bool jetztBewegung = jetzt - letzteBewegung < autom.ruhigNachMs && letzteBewegung > 0;
+  // Gyro-Nullpunkt langsam nachführen, solange alles still ist (er wandert mit der Temperatur)
+  if (aktivitaet < 0.01f && drehrate < 15)
+    for (int i = 0; i < 3; i++) gyroNull[i] += 0.002f * g[i];
+
+  verlauf[verlaufPos] = {jetzt, gierRate, nickRate};
+  verlaufPos = (verlaufPos + 1) % 64;
+  if (verlaufAnz < 64) verlaufAnz++;
+
+  // Gehen: Beschleunigung deutlich, aber der Kopf dreht sich dabei wenig.
+  // "Bewegung", wenn das in den letzten 3 s mehr als 60 % der Zeit so war.
+  bool aktivJetzt = aktivitaet > autom.schwelleBewegung && drehrate < 60;
+  if (bewAnz == 128) bewSumme -= bewFenster[bewPos];
+  else bewAnz++;
+  bewFenster[bewPos] = aktivJetzt;
+  bewSumme += aktivJetzt;
+  bewPos = (bewPos + 1) % 128;
+  if (bewAnz >= 40 && bewSumme > 0.6f * bewAnz) letzteBewegung = jetzt;
+
+  bool jetztBewegung = letzteBewegung > 0 && jetzt - letzteBewegung < autom.ruhigNachMs;
   if (jetztBewegung != inBewegung) {
     inBewegung = jetztBewegung;
     Serial.printf("~ %s\n", inBewegung ? "Bewegung" : "ruhig");
     if (autom.an) setzeMuster(inBewegung ? autom.bewegung : autom.ruhig, false);
   }
 
-  if (drehrate > autom.schwelleDrehung && jetzt - letzteDrehung > 1500) {
+  // Kopfschütteln: mindestens 3 Richtungswechsel der Drehung in 1,2 s
+  if (richtungswechsel(true, autom.schwelleSchuetteln, jetzt, 1200) >= 3 &&
+      jetzt - letztesSchuetteln > 1500) {
+    letztesSchuetteln = letzteDrehung = jetzt;
+    geste("Kopfschuetteln", autom.schuetteln);
+  }
+
+  // Nicken: kräftig in eine Richtung, binnen 0,6 s zurück, dabei weniger Drehung als Nicken.
+  // Zwei solche Nick-Bewegungen in 2,5 s = Nicken.
+  {
+    float spitze = 0, gierMax = 0;
+    fuerVerlauf(jetzt, 600, [&](const Probe& p) {
+      if (fabsf(p.nick) > fabsf(spitze)) spitze = p.nick;
+      gierMax = max(gierMax, fabsf(p.gier));
+    });
+    if (fabsf(spitze) > autom.schwelleNicken && fabsf(nickRate) > autom.schwelleNicken / 2 &&
+        (nickRate > 0) != (spitze > 0) && gierMax < fabsf(spitze) && jetzt - letzteNickBewegung > 400) {
+      letzteNickBewegung = jetzt;
+      nickBewegungen[nickPos] = jetzt;
+      nickPos = (nickPos + 1) % 4;
+    }
+    int neue = 0;
+    for (uint32_t t : nickBewegungen)
+      if (t && jetzt - t < 2500) neue++;
+    if (neue >= 2 && jetzt - letztesNicken > 2500 && jetzt - letztesSchuetteln > 1500) {
+      letztesNicken = jetzt;
+      geste("Nicken", autom.nicken);
+    }
+  }
+
+  // Ruckartige Kopfdrehung -> Ohrenzucken (nicht direkt nach dem Schütteln)
+  if (fabsf(gierRate) > autom.schwelleDrehung && jetzt - letzteDrehung > 1000 &&
+      jetzt - letztesSchuetteln > 600) {
     letzteDrehung = jetzt;
-    Serial.printf("~ Kopfdrehung (%.0f Grad/s)\n", drehrate);
+    Serial.printf("~ Kopfdrehung (%.0f Grad/s)\n", fabsf(gierRate));
     if (autom.an) setzeMuster(autom.drehung, false);
   }
 
@@ -482,8 +593,8 @@ static void sensorSchritt() {
   }
   if (sensorAusgabe && jetzt - letzteAusgabe > 500) {
     letzteAusgabe = jetzt;
-    Serial.printf("aktiv %.3f g (Schwelle %.3f)  dreh %4.0f Grad/s (Schwelle %.0f)  %s\n",
-                  aktivitaet, autom.schwelleBewegung, drehrate, autom.schwelleDrehung,
+    Serial.printf("aktiv %.3f g (%d%% von 3 s)  drehen %+5.0f  nicken %+5.0f Grad/s  %s\n", aktivitaet,
+                  bewAnz ? 100 * bewSumme / bewAnz : 0, gierRate, nickRate,
                   inBewegung ? "BEWEGUNG" : "ruhig");
   }
 }

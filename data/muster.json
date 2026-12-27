@@ -82,6 +82,26 @@
       ]
     },
 
+    "ja": {
+      "dauer": 900,
+      "einmalig": true,
+      "ebenen": [
+        { "zone": "ohren", "farbe": "gruen", "effekt": "welle", "richtung": "zur_spitze", "versatz": 200,
+          "helligkeit": [[0, 0], [120, 100], [350, 0], [450, 0], [570, 100], [800, 0]] }
+      ]
+    },
+
+    "nein": {
+      "dauer": 900,
+      "einmalig": true,
+      "ebenen": [
+        { "zone": "ohr_rechts", "farbe": "pink",
+          "helligkeit": [[0, 0], [40, 100], [260, 100], [300, 0], [600, 0], [640, 100], [860, 100], [900, 0]] },
+        { "zone": "ohr_links", "farbe": "pink",
+          "helligkeit": [[0, 0], [300, 0], [340, 100], [560, 100], [600, 0]] }
+      ]
+    },
+
     "ohrenzucken": {
       "dauer": 350,
       "einmalig": true,
@@ -93,11 +113,21 @@
   },
 
   "automatik": {
-    "ruhig":       "atmen",
-    "bewegung":    "herzschlag",
-    "kopfdrehung": "ohrenzucken",
-    "schwelle_bewegung": 0.02,  // g – kleiner = empfindlicher (mit Befehl "sensor" ausprobieren)
-    "schwelle_drehung":  150,   // Grad pro Sekunde – ab hier zucken die Ohren
-    "ruhig_nach_s":      8      // so viele Sekunden still, dann wieder "ruhig"
+    "ruhig":          "atmen",
+    "bewegung":       "herzschlag",
+    "kopfdrehung":    "ohrenzucken",   // ruckartig den Kopf drehen
+    "nicken":         "ja",
+    "kopfschuetteln": "nein",
+
+    // Schwellwerte, eingestellt mit den Aufnahmen vom 27.12. (tools/auswertung.py)
+    "schwelle_bewegung":   0.04,  // g – Gehen
+    "schwelle_drehung":    250,   // Grad/s – ab hier zucken die Ohren
+    "schwelle_schuetteln": 80,    // Grad/s
+    "schwelle_nicken":     80,    // Grad/s
+    "ruhig_nach_s":        8,     // so viele Sekunden ohne Gehen, dann wieder "ruhig"
+
+    // Welche Sensor-Achse welche Kopfbewegung misst (hängt davon ab, wie der Sensor eingebaut ist)
+    "achse_drehen": "y",
+    "achse_nicken": "z"
   }
 }

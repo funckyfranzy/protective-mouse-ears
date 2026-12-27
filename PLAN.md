@@ -19,9 +19,10 @@ Muster werden per **WLAN vom Handy** gewechselt (kein Taster nötig).
 
 ### 2. Bewegungssensor verbessern
 - [x] Firmware-Befehl `aufnahme` + Aufnahme-Programm `tools/aufnahme.py` (speichert nach `messungen/`)
-- [ ] Franzi nimmt Gesten auf, je ca. 10 s: still sitzen, gehen, Kopf langsam drehen,
-      Kopf ruckartig drehen, nicken, Kopf schütteln
-- [ ] Claude wertet aus und baut Erkennung pro Geste, jede Geste bekommt ein Muster
+- [x] Gesten aufgenommen (27.12., `messungen/`), ausgewertet mit `tools/auswertung.py`
+- [x] Erkennung in der Firmware: Gehen → herzschlag, ruckartig drehen → ohrenzucken,
+      nicken → ja (grün), Kopf schütteln → nein (pink, links/rechts im Wechsel)
+- [ ] Im Alltag ausprobieren, Schwellwerte in `data/muster.json` nachstellen
 
 - [ ] **Ohrenzucken verbessern** (Franzi ist noch nicht ganz zufrieden)
 
