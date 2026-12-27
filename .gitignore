@@ -2,3 +2,6 @@
 # WLED-Testfirmware: wird aus den offiziellen Quellen geladen, siehe PLAN.md
 firmware/*.bin
 .pio/
+
+# Geheimnisse (Bluetooth-PIN), nicht veröffentlichen
+src/geheim.h

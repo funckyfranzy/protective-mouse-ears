@@ -10,9 +10,21 @@
 #include <ArduinoJson.h>
 #include <FastLED.h>
 #include <Preferences.h>
+#include <NimBLEDevice.h>
 #include <Wire.h>
 
 #include <vector>
+
+#if __has_include("geheim.h")
+#include "geheim.h"
+#else
+#error "src/geheim.h fehlt: src/geheim.beispiel.h nach src/geheim.h kopieren und eine PIN eintragen"
+#endif
+
+#define BLE_NAME "Mausohren"
+#define SERVICE_UUID "6d6f7573-6565-6172-7300-000000000001"
+#define CMD_UUID "6d6f7573-6565-6172-7300-000000000002"     // Handy -> Ohren: Befehle als Text
+#define STATUS_UUID "6d6f7573-6565-6172-7300-000000000003"  // Ohren -> Handy: Status als JSON
 
 #define LED_PIN 4
 #define KNOPF_PIN 9  // BOOT-Knopf auf der Platine
@@ -72,6 +84,15 @@ int einmal = -1;      // Index eines gerade ausgelösten einmaligen Musters, son
 uint32_t startAktuell = 0, startEinmal = 0;
 uint8_t helligkeit = 60;  // Prozent
 bool gestoppt = false;    // "stopp": LEDs aus, bis wieder ein Muster gewählt wird
+
+// Freie Farbwahl ("farbe #RRGGBB"): eigenes Muster, das ganze Band in einer Farbe
+int farbeIdx = -1;
+String farbeHex = "#EB6F83";
+std::vector<std::pair<String, String>> palette;  // Farbnamen aus muster.json
+
+// Bluetooth
+QueueHandle_t befehlsQueue;  // Befehle vom Handy, abgearbeitet in loop()
+NimBLECharacteristic* statusChar = nullptr;
 
 // Messmodus zum Abzählen der LEDs
 int testModus = 0;  // 0 = aus, 1 = zaehlen, 2 = einzelne LED / Bereich
@@ -185,6 +206,25 @@ static bool ladeMuster(const char* text, String& fehler) {
   if (alleMuster.empty()) {
     fehler = "keine Muster gefunden";
     return false;
+  }
+
+  palette.clear();
+  for (JsonPairConst p : farbenJ) palette.push_back({p.key().c_str(), p.value().as<String>()});
+
+  // Muster "farbe" für die freie Farbwahl
+  {
+    Muster m;
+    m.name = "farbe";
+    Ebene e;
+    e.straenge.push_back({0, anzahl - 1});
+    Farbe f;
+    farbeHex = prefs.getString("farbe", farbeHex);
+    if (!leseFarbe(farbeHex.c_str(), f)) leseFarbe("#EB6F83", f);
+    e.farben.push_back(f);
+    e.kurve.push_back({0, 1});
+    m.ebenen.push_back(e);
+    farbeIdx = alleMuster.size();
+    alleMuster.push_back(m);
   }
 
   JsonObjectConst a = doc["automatik"];
@@ -444,6 +484,24 @@ static void sensorSchritt() {
   }
 }
 
+static void setzeFarbe(String wert) {
+  wert.trim();
+  for (auto& p : palette)
+    if (p.first == wert) wert = p.second;  // Farbname aus dem Styleguide
+  if (!wert.startsWith("#")) wert = "#" + wert;
+  wert.toUpperCase();
+  Farbe f;
+  if (farbeIdx < 0 || !leseFarbe(wert.c_str(), f)) {
+    Serial.printf("? Farbe '%s' verstehe ich nicht (Beispiel: farbe #EB6F83 oder farbe rosa)\n",
+                  wert.c_str());
+    return;
+  }
+  alleMuster[farbeIdx].ebenen[0].farben[0] = f;
+  farbeHex = wert;
+  prefs.putString("farbe", wert);
+  manuell(farbeIdx);
+}
+
 static void setzeHelligkeit(int prozent) {
   helligkeit = constrain(prozent, 0, 100);
   FastLED.setBrightness(helligkeit * 255 / 100);
@@ -462,6 +520,7 @@ static void hilfe() {
   Serial.println("  led <a> <b>    LEDs a bis b anmachen");
   Serial.println("  led <a>,<b>,.. mehrere einzelne LEDs anmachen");
   Serial.println("  hell <0-100>   Helligkeit in Prozent");
+  Serial.println("  farbe <wert>   eine Farbe, z. B. farbe #EB6F83 oder farbe rosa");
   Serial.println("  auto an|aus    Automatik per Bewegungssensor");
   Serial.println("  sensor         Messwerte live anzeigen (Enter = aus)");
   Serial.println("  info           Status");
@@ -519,6 +578,7 @@ static void befehl(String z) {
     return naechstesMuster();
   }
   if (z.startsWith("hell")) return setzeHelligkeit(z.substring(4).toInt());
+  if (z.startsWith("farbe ")) return setzeFarbe(z.substring(6));
   if (z == "auto an" || z == "auto") return setzeAutomatik(true);
   if (z == "auto aus") return setzeAutomatik(false);
   if (z == "sensor") {
@@ -540,6 +600,98 @@ static void befehl(String z) {
   int i = findeMuster(z);
   if (i >= 0) return manuell(i);
   Serial.printf("? Unbekannt: '%s' (hilfe eintippen)\n", z.c_str());
+}
+
+// ---------------------------------------------------------------- Bluetooth
+
+class BefehlCallbacks : public NimBLECharacteristicCallbacks {
+  void onWrite(NimBLECharacteristic* c) override {
+    char puffer[64] = {0};
+    std::string wert = c->getValue();
+    strncpy(puffer, wert.c_str(), sizeof(puffer) - 1);
+    xQueueSend(befehlsQueue, puffer, 0);  // läuft im Bluetooth-Task, darum nur einreihen
+  }
+};
+
+class VerbindungCallbacks : public NimBLEServerCallbacks {
+  void onConnect(NimBLEServer*) override { Serial.println("~ Handy verbunden"); }
+  void onDisconnect(NimBLEServer*) override { Serial.println("~ Handy getrennt"); }
+  void onAuthenticationComplete(ble_gap_conn_desc* desc) override {
+    if (desc->sec_state.encrypted) {
+      Serial.println("~ Handy gekoppelt");
+    } else {
+      Serial.println("! Kopplung fehlgeschlagen (falsche PIN?)");
+      NimBLEDevice::getServer()->disconnect(desc->conn_handle);
+    }
+  }
+};
+
+static void bleStart() {
+  befehlsQueue = xQueueCreate(8, 64);
+  NimBLEDevice::init(BLE_NAME);
+  NimBLEDevice::setPower(ESP_PWR_LVL_P9);
+  // Nur gekoppelte Handys dürfen lesen und schreiben. Koppeln geht nur mit der PIN.
+  NimBLEDevice::setSecurityAuth(true, true, true);  // Bonding, Schutz gegen Mithören, Secure Connections
+  NimBLEDevice::setSecurityPasskey(BLE_PIN);
+  NimBLEDevice::setSecurityIOCap(BLE_HS_IO_DISPLAY_ONLY);
+
+  NimBLEServer* server = NimBLEDevice::createServer();
+  server->setCallbacks(new VerbindungCallbacks());
+  NimBLEService* dienst = server->createService(SERVICE_UUID);
+  NimBLECharacteristic* befehl = dienst->createCharacteristic(
+      CMD_UUID, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_ENC | NIMBLE_PROPERTY::WRITE_AUTHEN);
+  befehl->setCallbacks(new BefehlCallbacks());
+  statusChar = dienst->createCharacteristic(
+      STATUS_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_ENC | NIMBLE_PROPERTY::READ_AUTHEN |
+                       NIMBLE_PROPERTY::NOTIFY);
+  dienst->start();
+
+  NimBLEAdvertising* werbung = NimBLEDevice::getAdvertising();
+  werbung->addServiceUUID(SERVICE_UUID);
+  werbung->setScanResponse(true);
+  werbung->setName(BLE_NAME);
+  werbung->start();
+  Serial.println("Bluetooth bereit: " BLE_NAME);
+}
+
+static String statusJson() {
+  JsonDocument d;
+  d["muster"] = aktuell >= 0 ? alleMuster[aktuell].name : String("");
+  d["hell"] = helligkeit;
+  d["an"] = !gestoppt;
+  d["auto"] = autom.an;
+  d["sensor"] = sensorDa;
+  d["bewegung"] = inBewegung;
+  d["farbe"] = farbeHex;
+  d["mess"] = testModus != 0;
+  JsonArray liste = d["muster_liste"].to<JsonArray>();
+  JsonArray einmalig = d["einmalig"].to<JsonArray>();
+  for (int i = 0; i < (int)alleMuster.size(); i++) {
+    if (i == farbeIdx) continue;
+    if (alleMuster[i].einmalig) einmalig.add(alleMuster[i].name);
+    else liste.add(alleMuster[i].name);
+  }
+  String s;
+  serializeJson(d, s);
+  return s;
+}
+
+// Status ans Handy, wenn sich etwas geändert hat (höchstens 4x pro Sekunde)
+static void bleSchritt() {
+  char puffer[64];
+  while (xQueueReceive(befehlsQueue, puffer, 0) == pdTRUE) {
+    Serial.printf("[Handy] %s\n", puffer);
+    befehl(String(puffer));
+  }
+  static uint32_t zuletzt = 0;
+  static String letzterStatus;
+  if (millis() - zuletzt < 250) return;
+  zuletzt = millis();
+  String s = statusJson();
+  if (s == letzterStatus) return;
+  letzterStatus = s;
+  statusChar->setValue((uint8_t*)s.c_str(), s.length());
+  statusChar->notify();
 }
 
 // ---------------------------------------------------------------- Setup / Loop
@@ -572,6 +724,7 @@ void setup() {
     }
   }
 
+  bleStart();
   sensorDa = mpuStart();
   if (!sensorDa) Serial.println("Kein Bewegungssensor gefunden, Automatik ruht.");
   autom.an = prefs.getBool("auto", true);
@@ -617,6 +770,7 @@ void loop() {
   knopfVorher = knopf;
 
   sensorSchritt();
+  bleSchritt();
 
   // Bild malen
   uint32_t jetzt = millis();
