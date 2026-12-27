@@ -154,12 +154,15 @@
       ]
     },
 
+    // ja (Nicken): kräftiges Grün läuft von der Spitze runter und wieder hoch
     "ja": {
-      "dauer": 900,
+      "dauer": 700,
       "einmalig": true,
       "ebenen": [
-        { "zone": "ohren", "farbe": "gruen", "effekt": "welle", "richtung": "zur_spitze", "versatz": 200,
-          "helligkeit": [[0, 0], [120, 100], [350, 0], [450, 0], [570, 100], [800, 0]] }
+        { "zone": "ohren", "farbe": "#0A8F1A", "effekt": "welle", "richtung": "zur_mitte", "versatz": 200,
+          "helligkeit": [[0, 0], [60, 100], [250, 0]] },
+        { "zone": "ohren", "farbe": "#0A8F1A", "effekt": "welle", "richtung": "zur_spitze", "versatz": 200,
+          "addieren": true, "helligkeit": [[0, 0], [300, 0], [360, 100], [550, 0]] }
       ]
     },
 

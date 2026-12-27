@@ -28,6 +28,7 @@ Muster werden per **WLAN vom Handy** gewechselt (kein Taster nötig).
 - [ ] Unterwegs testen: Schritte erkannt? Puls schön? Nicken/Schütteln/Zucken im Alltag?
 - [x] Tricolore entfernt, Funkeln überarbeitet und behalten
 - [x] Ohrenzucken neu: dunkler Schatten von der Spitze nach unten, erst links, dann rechts
+- [x] ja (Nicken) neu: kräftiges Grün läuft von der Spitze runter und wieder hoch; nein bleibt so
 - [x] Neuer Effekt `blase` + Muster „wasserwaage“: zwei blaue Blasen an den Ohrspitzen wandern mit der
       Kopfneigung; Befehl `gerade` speichert die Nulllage
 - [x] Wasserwaage: blau, 5 LEDs bleibt so; in der App als Muster beim Gehen wählbar
