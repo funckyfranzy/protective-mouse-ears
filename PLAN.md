@@ -3,6 +3,33 @@
 Blinkende (bzw. leuchtende) Protective Ears für den **40C3**, betrieben mit einer Powerbank.
 Muster werden per **WLAN vom Handy** gewechselt (kein Taster nötig).
 
+## Fahrplan (Stand 27.12.2026, auf dem 40C3)
+
+**Läuft schon:** Ohren montiert, eigene Firmware, Zonen am echten Reif gemessen
+(Ohr rechts 12–34 / Spitze 23, Ohr links 42–63 / Spitze 52), Muster atmen, herzschlag, tricolore,
+**rosa** 💗, funkeln, ohrenzucken. Bewegungssensor wird erkannt. Steuerung bisher nur per Laptop/USB.
+
+### 1. Bedienung per Handy (als Nächstes)
+- [ ] Firmware: Bluetooth (BLE), gleiche Befehle wie in der Konsole
+- [ ] **Schutz:** Koppeln mit 6-stelliger PIN, sonst kann jede*r auf dem Congress die Ohren steuern
+- [ ] Steuer-Seite im 40C3-Look auf GitHub Pages, Chrome auf Android, als App auf dem Startbildschirm
+- [ ] Auf der Seite: Muster wählen, Helligkeit, An/Aus, Automatik an/aus, Zucken auslösen, Status
+- [ ] Test ohne Laptop: Powerbank + Handy
+
+### 2. Bewegungssensor verbessern
+- [ ] Firmware-Befehl `aufnahme`: Rohdaten (50 pro Sekunde) als Tabelle über USB
+- [ ] Franzi nimmt Gesten auf, je ca. 10 s: still sitzen, gehen, Kopf langsam drehen,
+      Kopf ruckartig drehen, nicken, Kopf schütteln
+- [ ] Claude wertet aus und baut Erkennung pro Geste, jede Geste bekommt ein Muster
+
+### 3. Später: Muster-Editor
+- [ ] Kleine App (Handy/Laptop) zum Muster-Bauen, Vorschau, per Bluetooth direkt an die Ohren
+
+### Kleinkram
+- [ ] Letzte LED des Streifens zählen (bisher angenommen: 99)
+- [ ] Powerbank-Test: schaltet sie ab? Wie lange hält sie?
+- [ ] Soll „rosa“ ein Automatik-Muster werden?
+
 ## Hardware
 
 - **Mikrocontroller:** ESP32-C3 Super Mini (USB-C), am Laptop erkannt als `/dev/ttyACM0`
@@ -57,7 +84,7 @@ Powerbank ──USB-C──► ESP32-C3 ──5V/GND/DIN──► [Ohr 1 | Mitte
 - **Claude:** Werkzeuge installieren (`esptool`), WLED herunterladen und flashen, konfigurieren, Fehlersuche
 - **Franzi:** Löten, Verkabeln, LEDs angucken und berichten
 
-## Status / To-do
+## Status / To-do (Anfangsphase, WLED-Punkte entfallen: eigene Firmware)
 
 - [x] `curl` installiert
 - [x] `sudo apt install -y python3-venv`
