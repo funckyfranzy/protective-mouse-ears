@@ -138,7 +138,6 @@
     "rosa": {
       "dauer": 3000,
       "ebenen": [
-        { "zone": "alle", "farbe": "rosa", "helligkeit": [[0, 15]] },
         { "zone": "ohren", "farbe": ["rosa", "pink"], "effekt": "welle", "richtung": "zur_spitze",
           "versatz": 1200,
           "helligkeit": [[0, 20], [1200, 90], [3000, 20]] }
