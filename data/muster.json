@@ -189,7 +189,7 @@
 
   "automatik": {
     "ruhig":          ["polarlicht", "rosa", "glimmen"],  // Auswahl in der App, erstes = Standard
-    "bewegung":       "unterwegs",
+    "bewegung":       ["unterwegs", "wasserwaage"],
     "schritt":        ["schritt_rechts", "schritt_links"],  // pro Schritt abwechselnd
     "kopfdrehung":    "ohrenzucken",   // ruckartig den Kopf drehen
     "nicken":         "ja",

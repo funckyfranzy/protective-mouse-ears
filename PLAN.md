@@ -30,7 +30,7 @@ Muster werden per **WLAN vom Handy** gewechselt (kein Taster nötig).
 - [x] Ohrenzucken neu: dunkler Schatten von der Spitze nach unten, erst links, dann rechts
 - [x] Neuer Effekt `blase` + Muster „wasserwaage“: zwei blaue Blasen an den Ohrspitzen wandern mit der
       Kopfneigung; Befehl `gerade` speichert die Nulllage
-- [ ] Wasserwaage: Farbe, Größe, Weg und Trägheit festlegen; Einsatz (App/Automatik) entscheiden
+- [x] Wasserwaage: blau, 5 LEDs bleibt so; in der App als Muster beim Gehen wählbar
 
 - [x] **Ohrenzucken verbessern** (erledigt 27.12.)
 
