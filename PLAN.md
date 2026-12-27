@@ -23,6 +23,10 @@ Muster werden per **WLAN vom Handy** gewechselt (kein Taster nötig).
 - [x] Erkennung in der Firmware: Gehen → herzschlag, ruckartig drehen → ohrenzucken,
       nicken → ja (grün), Kopf schütteln → nein (pink, links/rechts im Wechsel)
 - [ ] Im Alltag ausprobieren, Schwellwerte in `data/muster.json` nachstellen
+- [x] Neue Muster (27.12.): polarlicht (= ruhig), glimmen, gluehwuermchen, komet, konfetti, regenbogen
+- [x] Gehen im Takt: Muster „unterwegs“ + Schritt-Pulse abwechselnd rechts/links
+- [ ] Unterwegs testen: Schritte erkannt? Puls schön? Nicken/Schütteln/Zucken im Alltag?
+- [ ] Tricolore und Funkeln behalten oder rausnehmen?
 
 - [ ] **Ohrenzucken verbessern** (Franzi ist noch nicht ganz zufrieden)
 
