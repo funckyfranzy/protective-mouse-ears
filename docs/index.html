@@ -281,7 +281,7 @@ function zeige() {
     }
     const einmalig = $('einmalig');
     einmalig.innerHTML = '';
-    for (const name of z.einmalig || []) {
+    for (const name of (z.einmalig || []).filter((n) => !n.startsWith('schritt'))) {
       const b = document.createElement('button');
       b.className = 'zucken';
       b.textContent = name === 'ohrenzucken' ? 'Ohren zucken lassen!' : name + ' auslösen';

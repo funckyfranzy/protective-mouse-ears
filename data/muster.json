@@ -98,6 +98,34 @@
       ]
     },
 
+    // ---- Gehen: im Takt der Schritte ----
+
+    // Grundmuster beim Gehen: Reif ganz gedimmt, damit die Schritte gut zu sehen sind
+    "unterwegs": {
+      "dauer": 1000,
+      "ebenen": [
+        { "zone": "alle", "farbe": ["petrol", "flieder", "petrol"], "helligkeit": [[0, 12]] }
+      ]
+    },
+
+    // Pro Schritt läuft ein Puls ins Ohr hoch, abwechselnd rechts und links (siehe automatik.schritt)
+    "schritt_rechts": {
+      "dauer": 350,
+      "einmalig": true,
+      "ebenen": [
+        { "zone": "ohr_rechts", "farbe": ["pink", "gelb"], "effekt": "welle", "richtung": "zur_spitze",
+          "versatz": 150, "helligkeit": [[0, 0], [60, 100], [350, 0]] }
+      ]
+    },
+    "schritt_links": {
+      "dauer": 350,
+      "einmalig": true,
+      "ebenen": [
+        { "zone": "ohr_links", "farbe": ["pink", "gelb"], "effekt": "welle", "richtung": "zur_spitze",
+          "versatz": 150, "helligkeit": [[0, 0], [60, 100], [350, 0]] }
+      ]
+    },
+
     "tricolore": {
       "dauer": 6000,
       "ebenen": [
@@ -156,7 +184,8 @@
 
   "automatik": {
     "ruhig":          "polarlicht",
-    "bewegung":       "komet",
+    "bewegung":       "unterwegs",
+    "schritt":        ["schritt_rechts", "schritt_links"],  // pro Schritt abwechselnd
     "kopfdrehung":    "ohrenzucken",   // ruckartig den Kopf drehen
     "nicken":         "ja",
     "kopfschuetteln": "nein",
@@ -166,6 +195,7 @@
     "schwelle_drehung":    250,   // Grad/s – ab hier zucken die Ohren
     "schwelle_schuetteln": 80,    // Grad/s
     "schwelle_nicken":     80,    // Grad/s
+    "schwelle_schritt":    0.15,  // g – Stoß pro Schritt (gemessen: 0,25–0,45)
     "ruhig_nach_s":        8,     // so viele Sekunden ohne Gehen, dann wieder "ruhig"
 
     // Welche Sensor-Achse welche Kopfbewegung misst (hängt davon ab, wie der Sensor eingebaut ist)

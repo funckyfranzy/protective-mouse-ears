@@ -13,6 +13,7 @@
 #include <NimBLEDevice.h>
 #include <Wire.h>
 
+#include <algorithm>
 #include <vector>
 
 #if __has_include("geheim.h")
@@ -113,6 +114,9 @@ struct Automatik {
   float schwelleNicken = 80;        // Grad/s um die Nick-Achse
   float ruhigNachMs = 8000;         // so lange keine Bewegung, bis es wieder "ruhig" ist
   int achseDrehen = 1, achseNicken = 2;  // 0 = x, 1 = y, 2 = z (hängt vom Einbau des Sensors ab)
+  std::vector<int> schritt;         // einmalige Muster pro Schritt, abwechselnd der Reihe nach
+  float schwelleSchritt = 0.15f;    // g, Stoß nach oben bei jedem Schritt
+  int schrittZaehler = 0;
 } autom;
 
 bool sensorDa = false;
@@ -252,6 +256,17 @@ static bool ladeMuster(const char* text, String& fehler) {
   autom.drehung = index(a["kopfdrehung"] | "");
   autom.nicken = index(a["nicken"] | "");
   autom.schuetteln = index(a["kopfschuetteln"] | "");
+  autom.schritt.clear();
+  if (a["schritt"].is<const char*>()) {
+    int i = index(a["schritt"].as<const char*>());
+    if (i >= 0) autom.schritt.push_back(i);
+  } else {
+    for (JsonVariantConst n : a["schritt"].as<JsonArrayConst>()) {
+      int i = index(n | "");
+      if (i >= 0) autom.schritt.push_back(i);
+    }
+  }
+  autom.schwelleSchritt = a["schwelle_schritt"] | 0.15f;
   autom.schwelleBewegung = a["schwelle_bewegung"] | 0.04f;
   autom.schwelleDrehung = a["schwelle_drehung"] | 250.0f;
   autom.schwelleSchuetteln = a["schwelle_schuetteln"] | 80.0f;
@@ -383,7 +398,7 @@ static void setzeMuster(int i, bool speichern = true) {
   if (alleMuster[i].einmalig) {
     einmal = i;
     startEinmal = millis();
-    Serial.printf("> %s (einmalig)\n", alleMuster[i].name.c_str());
+    if (!alleMuster[i].name.startsWith("schritt")) Serial.printf("> %s (einmalig)\n", alleMuster[i].name.c_str());
     return;
   }
   aktuell = i;
@@ -568,6 +583,25 @@ static void sensorSchritt() {
     inBewegung = jetztBewegung;
     Serial.printf("~ %s\n", inBewegung ? "Bewegung" : "ruhig");
     if (autom.an) setzeMuster(inBewegung ? autom.bewegung : autom.ruhig, false);
+  }
+
+  // Schritte: beim Gehen gibt jeder Schritt einen kurzen Stoß nach oben (ca. 0,25-0,45 g).
+  // Spitze erkennen, höchstens alle 300 ms, und nur im Zustand "Bewegung".
+  {
+    static float schrittGrund = -1, v1 = 0, v2 = 0;
+    static uint32_t letzterSchritt = 0;
+    if (schrittGrund < 0) schrittGrund = betrag;
+    schrittGrund = 0.98f * schrittGrund + 0.02f * betrag;
+    float v = betrag - schrittGrund;
+    if (v1 > autom.schwelleSchritt && v1 >= v2 && v1 >= v && jetzt - letzterSchritt > 300) {
+      letzterSchritt = jetzt;
+      // Ein laufendes anderes einmaliges Muster (z. B. Ohrenzucken) nicht unterbrechen
+      bool frei = einmal < 0 || std::find(autom.schritt.begin(), autom.schritt.end(), einmal) != autom.schritt.end();
+      if (inBewegung && autom.an && !autom.schritt.empty() && frei)
+        setzeMuster(autom.schritt[autom.schrittZaehler++ % autom.schritt.size()], false);
+    }
+    v2 = v1;
+    v1 = v;
   }
 
   // Kopfschütteln: mindestens 3 Richtungswechsel der Drehung in 1,2 s
