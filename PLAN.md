@@ -35,13 +35,17 @@ Muster werden per **WLAN vom Handy** gewechselt (kein Taster nötig).
 
 - [x] **Ohrenzucken verbessern** (erledigt 27.12.)
 
+### Muster-Ideen
+- [ ] **Murmel:** die Wasserwaage zu einer Murmel weiterentwickeln
+      (Details noch offen; Grundlage ist der Effekt `blase` mit der Kopfneigung)
+
 ### 3. Später: Muster-Editor
 - [ ] Kleine App (Handy/Laptop) zum Muster-Bauen, Vorschau, per Bluetooth direkt an die Ohren
 
 ### Kleinkram
 - [ ] Letzte LED des Streifens zählen (bisher angenommen: 99)
 - [ ] Powerbank-Test: schaltet sie ab? Wie lange hält sie?
-- [ ] Soll „rosa“ ein Automatik-Muster werden?
+- [x] „rosa“ ist in der Auswahl für ruhig (in der App wählbar)
 
 ## Hardware
 
