@@ -116,6 +116,7 @@ struct Automatik {
   float schwelleNicken = 80;        // Grad/s um die Nick-Achse
   float ruhigNachMs = 8000;         // so lange keine Bewegung, bis es wieder "ruhig" ist
   int achseDrehen = 1, achseNicken = 2;  // 0 = x, 1 = y, 2 = z (hängt vom Einbau des Sensors ab)
+  std::vector<int> ruhigListe, bewegungListe;  // zur Auswahl in der App ("ruhig <name>")
   std::vector<int> schritt;         // einmalige Muster pro Schritt, abwechselnd der Reihe nach
   float schwelleSchritt = 0.15f;    // g, Stoß nach oben bei jedem Schritt
   int schrittZaehler = 0;
@@ -254,8 +255,27 @@ static bool ladeMuster(const char* text, String& fehler) {
     if (name[0]) Serial.printf("! Automatik: Muster '%s' gibt es nicht\n", name);
     return -1;
   };
-  autom.ruhig = index(a["ruhig"] | "");
-  autom.bewegung = index(a["bewegung"] | "");
+  // "ruhig" und "bewegung": ein Muster oder eine Liste zur Auswahl. Gewählt wird in der App,
+  // die Wahl bleibt gespeichert. Ohne Wahl gilt das erste aus der Liste.
+  auto liste = [&](JsonVariantConst v, std::vector<int>& out, const char* prefName) {
+    out.clear();
+    if (v.is<const char*>()) {
+      int i = index(v.as<const char*>());
+      if (i >= 0) out.push_back(i);
+    } else {
+      for (JsonVariantConst n : v.as<JsonArrayConst>()) {
+        int i = index(n | "");
+        if (i >= 0) out.push_back(i);
+      }
+    }
+    int gewaehlt = out.empty() ? -1 : out[0];
+    int gespeichert = index(prefs.getString(prefName, "").c_str());
+    for (int i : out)
+      if (i == gespeichert) gewaehlt = i;
+    return gewaehlt;
+  };
+  autom.ruhig = liste(a["ruhig"], autom.ruhigListe, "ruhig");
+  autom.bewegung = liste(a["bewegung"], autom.bewegungListe, "bewegung");
   autom.drehung = index(a["kopfdrehung"] | "");
   autom.nicken = index(a["nicken"] | "");
   autom.schuetteln = index(a["kopfschuetteln"] | "");
@@ -685,6 +705,20 @@ static void setzeFarbe(String wert) {
   manuell(farbeIdx);
 }
 
+// Welches Muster die Automatik für "ruhig" bzw. "Bewegung" nimmt
+static void setzeAutomatikMuster(bool bewegung, String name) {
+  name.trim();
+  int i = findeMuster(name);
+  if (i < 0 || alleMuster[i].einmalig) {
+    Serial.printf("? Muster '%s' gibt es nicht (oder ist einmalig)\n", name.c_str());
+    return;
+  }
+  (bewegung ? autom.bewegung : autom.ruhig) = i;
+  prefs.putString(bewegung ? "bewegung" : "ruhig", name);
+  Serial.printf("> Automatik %s: %s\n", bewegung ? "Bewegung" : "ruhig", name.c_str());
+  if (autom.an && !gestoppt && inBewegung == bewegung) setzeMuster(i, false);
+}
+
 static void setzeHelligkeit(int prozent) {
   helligkeit = constrain(prozent, 0, 100);
   FastLED.setBrightness(helligkeit * 255 / 100);
@@ -705,6 +739,8 @@ static void hilfe() {
   Serial.println("  hell <0-100>   Helligkeit in Prozent");
   Serial.println("  farbe <wert>   eine Farbe, z. B. farbe #EB6F83 oder farbe rosa");
   Serial.println("  auto an|aus    Automatik per Bewegungssensor");
+  Serial.println("  ruhig <name>   welches Muster die Automatik in Ruhe zeigt");
+  Serial.println("  bewegung <n>   welches Muster die Automatik beim Gehen zeigt");
   Serial.println("  sensor         Messwerte live anzeigen (Enter = aus)");
   Serial.println("  aufnahme       Rohdaten fuer tools/aufnahme.py (Enter = aus)");
   Serial.println("  info           Status");
@@ -763,6 +799,8 @@ static void befehl(String z) {
   }
   if (z.startsWith("hell")) return setzeHelligkeit(z.substring(4).toInt());
   if (z.startsWith("farbe ")) return setzeFarbe(z.substring(6));
+  if (z.startsWith("ruhig ")) return setzeAutomatikMuster(false, z.substring(6));
+  if (z.startsWith("bewegung ")) return setzeAutomatikMuster(true, z.substring(9));
   if (z == "auto an" || z == "auto") return setzeAutomatik(true);
   if (z == "auto aus") return setzeAutomatik(false);
   if (z == "sensor") {
@@ -854,6 +892,12 @@ static String statusJson() {
   d["bewegung"] = inBewegung;
   d["farbe"] = farbeHex;
   d["mess"] = testModus != 0;
+  d["ruhig"] = autom.ruhig >= 0 ? alleMuster[autom.ruhig].name : String("");
+  d["bewegung_muster"] = autom.bewegung >= 0 ? alleMuster[autom.bewegung].name : String("");
+  JsonArray rl = d["ruhig_liste"].to<JsonArray>();
+  for (int i : autom.ruhigListe) rl.add(alleMuster[i].name);
+  JsonArray bl = d["bewegung_liste"].to<JsonArray>();
+  for (int i : autom.bewegungListe) bl.add(alleMuster[i].name);
   JsonArray liste = d["muster_liste"].to<JsonArray>();
   JsonArray einmalig = d["einmalig"].to<JsonArray>();
   for (int i = 0; i < (int)alleMuster.size(); i++) {

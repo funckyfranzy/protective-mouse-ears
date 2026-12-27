@@ -55,6 +55,7 @@
   }
   button.zucken { border-color: var(--pink); color: var(--pink); width: 100%; font-size: 17px; }
   button.zucken:active { background: var(--pink); color: var(--nacht); }
+  button.zucken + button.zucken { margin-top: 8px; }
 
   .raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
   .raster button { text-transform: capitalize; }
@@ -84,6 +85,8 @@
   .wert { font-family: "Jersey 10", ui-monospace, monospace; font-size: 26px; color: var(--gruen); min-width: 3.5ch; text-align: right; }
 
   .schalter { min-width: 96px; }
+  .wahl { margin-top: 14px; }
+  .wahl .klein { margin-bottom: 6px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -140,6 +143,14 @@
         <div class="zeile">
           <span>Automatik<br><span id="sensorText" class="klein"></span></span>
           <button id="auto" class="schalter">an</button>
+        </div>
+        <div id="ruhigWahl" class="wahl" hidden>
+          <div class="klein">Muster in Ruhe</div>
+          <div id="ruhigListe" class="raster"></div>
+        </div>
+        <div id="bewegungWahl" class="wahl" hidden>
+          <div class="klein">Muster beim Gehen</div>
+          <div id="bewegungListe" class="raster"></div>
         </div>
       </div>
     </section>
@@ -303,8 +314,29 @@ function zeige() {
   $('an').classList.toggle('aktiv', z.an);
   $('auto').textContent = z.auto ? 'an' : 'aus';
   $('auto').classList.toggle('aktiv', z.auto);
+  zeigeWahl('ruhigWahl', 'ruhigListe', z.ruhig_liste, z.ruhig, 'ruhig');
+  zeigeWahl('bewegungWahl', 'bewegungListe', z.bewegung_liste, z.bewegung_muster, 'bewegung');
   $('sensorText').textContent = !z.sensor ? 'kein Sensor gefunden'
     : z.auto ? (z.bewegung ? 'gerade: Bewegung' : 'gerade: ruhig') : 'aus, Muster von Hand gewählt';
+}
+
+// Auswahl, welches Muster die Automatik nimmt (nur wenn es mehr als eins gibt)
+function zeigeWahl(boxId, listeId, namen, aktiv, befehl) {
+  const box = $(boxId), liste = $(listeId);
+  box.hidden = !namen || namen.length < 2;
+  if (box.hidden) return;
+  if (liste.dataset.namen !== namen.join(',')) {
+    liste.dataset.namen = namen.join(',');
+    liste.innerHTML = '';
+    for (const name of namen) {
+      const b = document.createElement('button');
+      b.textContent = name;
+      b.dataset.name = name;
+      b.onclick = () => sende(befehl + ' ' + name);
+      liste.appendChild(b);
+    }
+  }
+  for (const b of liste.children) b.classList.toggle('aktiv', b.dataset.name === aktiv);
 }
 
 function markiereMuster(name) {
