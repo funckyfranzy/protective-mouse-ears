@@ -126,15 +126,6 @@
       ]
     },
 
-    "tricolore": {
-      "dauer": 6000,
-      "ebenen": [
-        { "zone": "mitte", "farbe": "creme", "helligkeit": [[0, 25]] },
-        { "zone": "ohren", "farbe": ["pink", "orange"], "effekt": "welle", "richtung": "zur_spitze",
-          "helligkeit": [[0, 20], [3000, 90], [6000, 20]] }
-      ]
-    },
-
     "rosa": {
       "dauer": 3000,
       "ebenen": [
