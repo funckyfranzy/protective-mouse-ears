@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#031202">
+<title>Mausohren</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jersey+10&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --nacht: #031202;
+    --gruen: #75B54B;
+    --moos: #3B5831;
+    --salbei: #7EAE83;
+    --creme: #DFEED5;
+    --pink: #EB5D9D;
+    --rand: 2px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--nacht);
+    color: var(--creme);
+    font: 15px/1.45 "Hack", ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  }
+  main { max-width: 520px; margin: 0 auto; }
+  h1, h2, .pixel { font-family: "Jersey 10", ui-monospace, monospace; font-weight: 400; letter-spacing: 0.025em; }
+  h1 { color: var(--gruen); font-size: 44px; line-height: 1; margin: 4px 0 4px; text-transform: uppercase; }
+  .untertitel { color: var(--salbei); margin: 0 0 18px; }
+
+  .box { border: var(--rand) solid var(--gruen); margin: 0 0 16px; }
+  .box > h2 {
+    margin: 0; padding: 4px 12px; font-size: 24px;
+    border-bottom: var(--rand) solid var(--gruen); color: var(--gruen);
+  }
+  .box > .inhalt { padding: 12px; }
+
+  button {
+    font: inherit; color: var(--gruen); background: transparent;
+    border: var(--rand) solid var(--gruen); padding: 10px 12px; cursor: pointer;
+    min-height: 48px; border-radius: 0; touch-action: manipulation;
+  }
+  button:active { transform: translateY(1px); }
+  button.aktiv { background: var(--gruen); color: var(--nacht); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  button.gross {
+    width: 100%; font-family: "Jersey 10", ui-monospace, monospace; font-size: 28px;
+    background: var(--gruen); color: var(--nacht); text-transform: uppercase;
+  }
+  button.zucken { border-color: var(--pink); color: var(--pink); width: 100%; font-size: 17px; }
+  button.zucken:active { background: var(--pink); color: var(--nacht); }
+
+  .raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  .raster button { text-transform: capitalize; }
+
+  .zeile { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .zeile + .zeile { margin-top: 12px; }
+
+  .status { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; color: var(--salbei); }
+  .punkt { width: 12px; height: 12px; background: var(--moos); flex: none; }
+  .verbunden .punkt { background: var(--gruen); box-shadow: 0 0 10px var(--gruen); }
+  .hinweis { border-left: 6px solid var(--gruen); padding: 6px 0 6px 12px; margin: 0 0 16px; color: var(--creme); }
+  .hinweis.fehler { border-color: var(--pink); }
+  .klein { font-size: 13px; color: var(--salbei); }
+
+  .farben { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; }
+  .farbe {
+    aspect-ratio: 1; min-height: 44px; padding: 0; border: var(--rand) solid transparent;
+    background: var(--c); outline: none;
+  }
+  .farbe.aktiv { border-color: var(--creme); box-shadow: 0 0 0 2px var(--nacht) inset; }
+  .eigene { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  input[type=color] {
+    width: 56px; height: 44px; padding: 0; border: var(--rand) solid var(--gruen); background: none;
+  }
+
+  input[type=range] { width: 100%; accent-color: var(--gruen); height: 32px; }
+  .wert { font-family: "Jersey 10", ui-monospace, monospace; font-size: 26px; color: var(--gruen); min-width: 3.5ch; text-align: right; }
+
+  .schalter { min-width: 96px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mausohren</h1>
+  <p class="untertitel">Protective Mouse Ears · 40C3</p>
+
+  <div id="status" class="status"><span class="punkt"></span><span id="statusText">nicht verbunden</span></div>
+
+  <div id="keinBluetooth" class="hinweis fehler" hidden>
+    Dieser Browser kann kein Bluetooth. Bitte die Seite in <b>Chrome auf Android</b> öffnen.
+  </div>
+  <div id="meldung" class="hinweis" hidden></div>
+
+  <section id="verbindenBox">
+    <button id="verbinden" class="gross">Verbinden</button>
+    <p class="klein">Beim ersten Mal fragt Android nach einer PIN zum Koppeln: Das ist die PIN aus
+      <code>src/geheim.h</code>. Danach geht es ohne PIN.</p>
+  </section>
+
+  <div id="steuerung" hidden>
+    <section class="box">
+      <h2>Muster</h2>
+      <div class="inhalt">
+        <div id="muster" class="raster"></div>
+        <div id="einmalig" style="margin-top:8px"></div>
+      </div>
+    </section>
+
+    <section class="box">
+      <h2>Farbe</h2>
+      <div class="inhalt">
+        <div id="farben" class="farben"></div>
+        <label class="eigene">
+          <input id="eigeneFarbe" type="color" value="#EB6F83">
+          <span>eigene Farbe</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="box">
+      <h2>Helligkeit</h2>
+      <div class="inhalt zeile">
+        <input id="hell" type="range" min="1" max="100" step="1" aria-label="Helligkeit">
+        <span id="hellWert" class="wert">–</span>
+      </div>
+    </section>
+
+    <section class="box">
+      <h2>Einstellungen</h2>
+      <div class="inhalt">
+        <div class="zeile"><span>LEDs</span><button id="an" class="schalter">an</button></div>
+        <div class="zeile">
+          <span>Automatik<br><span id="sensorText" class="klein"></span></span>
+          <button id="auto" class="schalter">an</button>
+        </div>
+      </div>
+    </section>
+
+    <button id="trennen" style="width:100%">Trennen</button>
+  </div>
+</main>
+
+<script>
+'use strict';
+const SERVICE = '6d6f7573-6565-6172-7300-000000000001';
+const BEFEHL = '6d6f7573-6565-6172-7300-000000000002';
+const STATUS = '6d6f7573-6565-6172-7300-000000000003';
+
+// 40C3-Styleguide (nacht/B weggelassen, auf LEDs ist das "aus")
+const FARBEN = [
+  ['gruen', '#75B54B'], ['petrol', '#13AEA3'], ['lavendel', '#999FCD'], ['flieder', '#B78FBF'],
+  ['pink', '#EB5D9D'], ['rosa', '#EB6F83'], ['orange', '#F28931'], ['gelb', '#FAB93E'],
+  ['salbei', '#7EAE83'], ['moos', '#3B5831'], ['taupe', '#B69D93'], ['mokka', '#584744'],
+  ['creme', '#DFEED5'],
+];
+
+const $ = (id) => document.getElementById(id);
+let geraet = null, befehlChar = null, statusChar = null;
+let zustand = null;
+let warteschlange = Promise.resolve();
+let hellZiehen = false;
+let manuellGetrennt = false;
+
+// Bluetooth erlaubt nur eine Anfrage gleichzeitig: alles nacheinander abarbeiten
+function nacheinander(fn) {
+  warteschlange = warteschlange.then(fn).catch((e) => console.warn(e));
+  return warteschlange;
+}
+
+function melde(text, fehler = false) {
+  const m = $('meldung');
+  m.hidden = !text;
+  m.textContent = text || '';
+  m.classList.toggle('fehler', fehler);
+}
+
+function setzeVerbunden(ja, text) {
+  $('status').classList.toggle('verbunden', ja);
+  $('statusText').textContent = text || (ja ? 'verbunden' : 'nicht verbunden');
+  $('steuerung').hidden = !ja;
+  $('verbindenBox').hidden = ja;
+}
+
+const warte = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function leseStatus() {
+  const wert = await statusChar.readValue();
+  zustand = JSON.parse(new TextDecoder().decode(wert));
+  zeige();
+}
+
+const beiStatus = () => nacheinander(leseStatus);
+
+async function aufbauen() {
+  setzeVerbunden(false, 'verbinde …');
+  const server = await geraet.gatt.connect();
+  const dienst = await server.getPrimaryService(SERVICE);
+  befehlChar = await dienst.getCharacteristic(BEFEHL);
+  statusChar = await dienst.getCharacteristic(STATUS);
+
+  // Das erste Lesen löst beim ersten Mal das Koppeln mit PIN aus. Solange die PIN-Abfrage
+  // offen ist, schlägt Lesen fehl, darum ein paar Mal versuchen.
+  for (let i = 0; ; i++) {
+    try {
+      await leseStatus();
+      break;
+    } catch (e) {
+      if (i >= 30 || !geraet.gatt.connected) throw e;
+      melde('Falls Android nach einer PIN fragt: PIN eingeben und koppeln.');
+      await warte(1500);
+    }
+  }
+  melde('');
+  await statusChar.startNotifications();
+  statusChar.removeEventListener('characteristicvaluechanged', beiStatus);
+  statusChar.addEventListener('characteristicvaluechanged', beiStatus);
+  setzeVerbunden(true);
+}
+
+async function verbinden() {
+  if (!navigator.bluetooth) return;
+  try {
+    geraet = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERVICE] }] });
+    geraet.addEventListener('gattserverdisconnected', getrennt);
+    manuellGetrennt = false;
+    await nacheinander(aufbauen);
+    if (!$('steuerung').hidden) return;
+    throw new Error('Verbindung fehlgeschlagen');
+  } catch (e) {
+    if (e.name === 'NotFoundError') return; // Auswahl abgebrochen
+    setzeVerbunden(false);
+    melde('Das hat nicht geklappt: ' + e.message + '. Sind die Ohren an und in der Nähe?', true);
+  }
+}
+
+// Verbindung weg (Ohren aus, zu weit weg): ein paar Mal neu versuchen
+async function getrennt() {
+  setzeVerbunden(false, 'Verbindung verloren …');
+  if (manuellGetrennt) return setzeVerbunden(false);
+  for (let i = 0; i < 10 && geraet && !manuellGetrennt; i++) {
+    await warte(2000);
+    try {
+      await aufbauen();
+      return;
+    } catch (e) { /* weiter versuchen */ }
+  }
+  setzeVerbunden(false);
+  melde('Verbindung verloren. Tippe auf „Verbinden“.', true);
+}
+
+function sende(text) {
+  if (!befehlChar) return;
+  return nacheinander(() => befehlChar.writeValueWithResponse(new TextEncoder().encode(text)));
+}
+
+// ---------------------------------------------------------------- Anzeige
+
+function zeige() {
+  if (!zustand) return;
+  const z = zustand;
+
+  const muster = $('muster');
+  const namen = z.muster_liste || [];
+  if (muster.dataset.namen !== namen.join(',')) {
+    muster.dataset.namen = namen.join(',');
+    muster.innerHTML = '';
+    for (const name of namen) {
+      const b = document.createElement('button');
+      b.textContent = name;
+      b.dataset.name = name;
+      b.onclick = () => { markiereMuster(name); sende(name); };
+      muster.appendChild(b);
+    }
+    const einmalig = $('einmalig');
+    einmalig.innerHTML = '';
+    for (const name of z.einmalig || []) {
+      const b = document.createElement('button');
+      b.className = 'zucken';
+      b.textContent = name === 'ohrenzucken' ? 'Ohren zucken lassen!' : name + ' auslösen';
+      b.onclick = () => sende(name);
+      einmalig.appendChild(b);
+    }
+  }
+  markiereMuster(z.muster);
+
+  for (const f of document.querySelectorAll('.farbe')) {
+    f.classList.toggle('aktiv', z.muster === 'farbe' && f.dataset.hex.toUpperCase() === (z.farbe || '').toUpperCase());
+  }
+  if (z.farbe) $('eigeneFarbe').value = z.farbe.toLowerCase();
+
+  if (!hellZiehen) $('hell').value = z.hell;
+  $('hellWert').textContent = z.hell + '%';
+
+  $('an').textContent = z.an ? 'an' : 'aus';
+  $('an').classList.toggle('aktiv', z.an);
+  $('auto').textContent = z.auto ? 'an' : 'aus';
+  $('auto').classList.toggle('aktiv', z.auto);
+  $('sensorText').textContent = !z.sensor ? 'kein Sensor gefunden'
+    : z.auto ? (z.bewegung ? 'gerade: Bewegung' : 'gerade: ruhig') : 'aus, Muster von Hand gewählt';
+}
+
+function markiereMuster(name) {
+  for (const b of $('muster').children) b.classList.toggle('aktiv', b.dataset.name === name);
+}
+
+function baueFarben() {
+  const box = $('farben');
+  for (const [name, hex] of FARBEN) {
+    const b = document.createElement('button');
+    b.className = 'farbe';
+    b.style.setProperty('--c', hex);
+    b.dataset.hex = hex;
+    b.title = name;
+    b.setAttribute('aria-label', name);
+    b.onclick = () => sende('farbe ' + hex);
+    box.appendChild(b);
+  }
+}
+
+// ---------------------------------------------------------------- Bedienung
+
+baueFarben();
+$('verbinden').onclick = verbinden;
+$('trennen').onclick = () => {
+  manuellGetrennt = true;
+  if (geraet && geraet.gatt.connected) geraet.gatt.disconnect();
+  setzeVerbunden(false);
+};
+$('an').onclick = () => sende(zustand && zustand.an ? 'stopp' : 'start');
+$('auto').onclick = () => sende(zustand && zustand.auto ? 'auto aus' : 'auto an');
+
+let farbTimer = null;
+$('eigeneFarbe').oninput = (e) => {
+  clearTimeout(farbTimer);
+  farbTimer = setTimeout(() => sende('farbe ' + e.target.value), 150);
+};
+
+let hellTimer = null;
+$('hell').oninput = (e) => {
+  hellZiehen = true;
+  $('hellWert').textContent = e.target.value + '%';
+  clearTimeout(hellTimer);
+  hellTimer = setTimeout(() => sende('hell ' + e.target.value), 120);
+};
+$('hell').onchange = (e) => {
+  hellZiehen = false;
+  clearTimeout(hellTimer);
+  sende('hell ' + e.target.value);
+};
+
+if (!navigator.bluetooth) {
+  $('keinBluetooth').hidden = false;
+  $('verbinden').disabled = true;
+}
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
