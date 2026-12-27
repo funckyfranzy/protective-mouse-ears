@@ -165,41 +165,15 @@
       ]
     },
 
-    // ---- Ohrenzucken: Varianten zum Ausprobieren ----
-    "zucken_runter": {
-      "dauer": 350,
-      "einmalig": true,
-      "ebenen": [
-        { "zone": "ohren", "farbe": "creme", "effekt": "welle", "richtung": "zur_mitte",
-          "helligkeit": [[0, 0], [60, 100], [350, 0]] }
-      ]
-    },
-    "zucken_dunkel_hoch": {
-      "dauer": 450,
-      "einmalig": true,
-      "ebenen": [
-        { "zone": "ohren", "abdunkeln": true, "effekt": "welle", "richtung": "zur_spitze",
-          "helligkeit": [[0, 0], [80, 100], [450, 0]] }
-      ]
-    },
-    "zucken_dunkel_runter": {
-      "dauer": 450,
-      "einmalig": true,
-      "ebenen": [
-        { "zone": "ohren", "abdunkeln": true, "effekt": "welle", "richtung": "zur_mitte",
-          "helligkeit": [[0, 0], [80, 100], [450, 0]] }
-      ]
-    },
-
     // Ohrenzucken: dunkler Schatten von der Spitze nach unten, erst links, dann rechts
     "ohrenzucken": {
-      "dauer": 1300,
+      "dauer": 1000,
       "einmalig": true,
       "ebenen": [
-        { "zone": "ohr_links", "abdunkeln": true, "effekt": "welle", "richtung": "zur_mitte", "versatz": 300,
-          "helligkeit": [[0, 0], [100, 100], [650, 0]] },
-        { "zone": "ohr_rechts", "abdunkeln": true, "effekt": "welle", "richtung": "zur_mitte", "versatz": 300,
-          "helligkeit": [[0, 0], [650, 0], [750, 100], [1300, 0]] }
+        { "zone": "ohr_links", "abdunkeln": true, "effekt": "welle", "richtung": "zur_mitte", "versatz": 150,
+          "helligkeit": [[0, 0], [60, 100], [300, 100], [450, 0]] },
+        { "zone": "ohr_rechts", "abdunkeln": true, "effekt": "welle", "richtung": "zur_mitte", "versatz": 150,
+          "helligkeit": [[0, 0], [550, 0], [610, 100], [850, 100], [1000, 0]] }
       ]
     }
   },

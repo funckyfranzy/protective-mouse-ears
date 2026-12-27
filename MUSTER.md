@@ -81,6 +81,7 @@ Effekte:
   - mehrere Farben bei `farbe`: jeder Funke bekommt zufällig eine davon (Konfetti)
   - `einblenden`: Funken glimmen sanft auf statt sofort anzugehen (Schritt pro Bild, z. B. 5 = langsam, 30 = schnell)
 - `addieren: true` (jeder Effekt): Ebene wird auf die darunter addiert statt sie zu ersetzen, z. B. Funken über einem Grundton
+- `abdunkeln: true` (jeder Effekt): Ebene dunkelt das darunter ab statt zu leuchten – 100 % = schwarz, Farbe egal. Beispiel: Ohrenzucken als dunkler Schatten
 - `regenbogen`: knallige Regenbogenfarben wandern einmal pro `dauer` über den Strang, `farbe` wird ignoriert
   - `wiederholungen`: wie oft der ganze Regenbogen auf den Strang passt (Standard 1)
 
