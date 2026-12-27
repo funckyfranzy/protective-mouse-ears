@@ -19,7 +19,7 @@
 #define SDA_PIN 8    // MPU-6050 (GPIO 8 = auch blaue LED auf der Platine)
 #define SCL_PIN 7
 #define MPU_ADDR 0x68
-#define MAX_LEDS 400
+#define MAX_LEDS 300  // so viele werden immer angesteuert (Messmodus zeigt alle)
 #define FRAME_MS 16   // ca. 60 Bilder pro Sekunde
 #define SENSOR_MS 20  // Sensor 50x pro Sekunde lesen
 
@@ -72,6 +72,10 @@ int einmal = -1;      // Index eines gerade ausgelösten einmaligen Musters, son
 uint32_t startAktuell = 0, startEinmal = 0;
 uint8_t helligkeit = 60;  // Prozent
 bool gestoppt = false;    // "stopp": LEDs aus, bis wieder ein Muster gewählt wird
+
+// Messmodus zum Abzählen der LEDs
+int testModus = 0;  // 0 = aus, 1 = zaehlen, 2 = einzelne LED / Bereich
+int testSchritt = 5, testVon = 0, testBis = 0;
 Preferences prefs;
 
 // Automatik (Bewegungssensor)
@@ -313,7 +317,45 @@ static void setzeMuster(int i, bool speichern = true) {
   if (speichern) prefs.putString("muster", alleMuster[i].name);
 }
 
+static void testAus() {
+  if (!testModus) return;
+  testModus = 0;
+  Serial.println("> Messmodus aus");
+}
+
+static void maleTest() {
+  if (testModus == 1) {
+    for (int i = 0; i < MAX_LEDS; i++) {
+      if (i == 0) leds[i] = CRGB(255, 0, 90);                     // pink: LED 0 (Anfang)
+      else if (i % 50 == 0) leds[i] = CRGB(255, 90, 0);           // orange: 50, 100, 150 ...
+      else if (i % 10 == 0) leds[i] = CRGB(0, 255, 0);            // gruen: 10, 20, 30 ...
+      else if (i % testSchritt == 0) leds[i] = CRGB(0, 70, 255);  // blau: dazwischen
+    }
+  } else {
+    for (int i = testVon; i <= testBis; i++) leds[i] = CRGB(255, 255, 255);
+  }
+}
+
+static void zaehlen(int schritt) {
+  testSchritt = constrain(schritt > 0 ? schritt : 5, 1, 50);
+  testModus = 1;
+  Serial.printf("> Messmodus: LED 0 pink, alle 50 orange, alle 10 gruen, alle %d blau.\n",
+                testSchritt);
+  Serial.println("  Beenden mit einem Musternamen, weiter, start oder stopp");
+}
+
+static void zeigeBereich(int von, int bis) {
+  if (bis < von) std::swap(von, bis);
+  testVon = constrain(von, 0, MAX_LEDS - 1);
+  testBis = constrain(bis, 0, MAX_LEDS - 1);
+  testModus = 2;
+  if (testVon == testBis) Serial.printf("> LED %d leuchtet weiss\n", testVon);
+  else Serial.printf("> LEDs %d bis %d leuchten weiss (%d Stueck)\n", testVon, testBis,
+                     testBis - testVon + 1);
+}
+
 static void stopp() {
+  testAus();
   gestoppt = true;
   einmal = -1;
   Serial.println("> Gestoppt, LEDs aus. Weiter mit: start, weiter oder einem Musternamen");
@@ -326,6 +368,7 @@ static void weiterNachStopp() {
 }
 
 static void naechstesMuster() {
+  testAus();
   weiterNachStopp();
   int n = alleMuster.size();
   for (int k = 1; k <= n; k++) {
@@ -344,6 +387,7 @@ static void setzeAutomatik(bool an) {
 
 // Von Hand gewählt: Automatik aus, damit sie das Muster nicht gleich wieder ändert
 static void manuell(int i) {
+  testAus();
   weiterNachStopp();
   if (i >= 0 && !alleMuster[i].einmalig && autom.an) setzeAutomatik(false);
   setzeMuster(i);
@@ -410,6 +454,9 @@ static void hilfe() {
   Serial.println("  <name>         Muster starten (einmalige Muster werden ausgeloest)");
   Serial.println("  weiter         naechstes Muster");
   Serial.println("  stopp          LEDs aus (start = wieder an)");
+  Serial.println("  zaehlen [n]    Messmodus: jede n-te LED an (Standard 5), zum Abzaehlen");
+  Serial.println("  led <n>        nur LED n anmachen");
+  Serial.println("  led <a> <b>    LEDs a bis b anmachen");
   Serial.println("  hell <0-100>   Helligkeit in Prozent");
   Serial.println("  auto an|aus    Automatik per Bewegungssensor");
   Serial.println("  sensor         Messwerte live anzeigen (Enter = aus)");
@@ -426,7 +473,23 @@ static void befehl(String z) {
     return;
   }
   if (z == "stopp" || z == "stop" || z == "aus") return stopp();
+  if (z.startsWith("zaehlen") || z.startsWith("zählen") || z.startsWith("zahlen")) {
+    int leer = z.indexOf(' ');
+    return zaehlen(leer > 0 ? z.substring(leer + 1).toInt() : 5);
+  }
+  if (z.startsWith("led ") || z.startsWith("bereich ")) {
+    String rest = z.substring(z.indexOf(' ') + 1);
+    rest.trim();
+    int leer = rest.indexOf(' ');
+    int a = rest.toInt();
+    int b = leer > 0 ? rest.substring(leer + 1).toInt() : a;
+    return zeigeBereich(a, b);
+  }
   if (z == "start" || z == "an") {
+    if (testModus) {
+      testAus();
+      return setzeMuster(aktuell, false);
+    }
     if (!gestoppt) return (void)Serial.println("> Laeuft schon");
     weiterNachStopp();
     return setzeMuster(aktuell, false);
@@ -470,7 +533,7 @@ void setup() {
   bool ok = ladeMuster(muster_json, fehler);
   if (!ok) anzahl = 10;
 
-  FastLED.addLeds<WS2812B, LED_PIN, GRB>(leds, anzahl).setCorrection(TypicalLEDStrip);
+  FastLED.addLeds<WS2812B, LED_PIN, GRB>(leds, MAX_LEDS).setCorrection(TypicalLEDStrip);
   JsonDocument d;
   deserializeJson(d, muster_json);
   FastLED.setMaxPowerInVoltsAndMilliamps(5, d["strom_ma"] | 900);
@@ -540,7 +603,15 @@ void loop() {
   if (jetzt - letztesBild < FRAME_MS) return;
   letztesBild = jetzt;
 
-  fill_solid(leds, anzahl, CRGB::Black);
+  fill_solid(leds, MAX_LEDS, CRGB::Black);
+  if (testModus) {
+    // Messmodus: mindestens 30 % Helligkeit, damit man gut zaehlen kann
+    FastLED.setBrightness(max(helligkeit, (uint8_t)30) * 255 / 100);
+    maleTest();
+    FastLED.show();
+    FastLED.setBrightness(helligkeit * 255 / 100);
+    return;
+  }
   if (gestoppt) {
     FastLED.show();
     return;
