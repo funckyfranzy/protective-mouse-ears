@@ -381,8 +381,9 @@ static void maleMuster(const Muster& m, float t, bool addieren) {
         CRGB px;
         if (e.effekt == REGENBOGEN) {
           // Farbton wandert einmal pro "dauer" über den Strang
-          float phase = fmodf(t / m.dauer, 1.0f);
-          CRGB c = CHSV((uint8_t)((p * e.wiederholungen - phase) * 256), 255, 255);
+          float ton = p * e.wiederholungen - t / m.dauer;
+          ton -= floorf(ton);  // immer 0..1, auch wenn der Wert negativ wird
+          CRGB c = CHSV((uint8_t)(ton * 255), 255, 255);
           px = CRGB(c.r * h + 0.5f, c.g * h + 0.5f, c.b * h + 0.5f);
         } else {
           Farbe f = (e.effekt == FUNKELN && e.farben.size() > 1) ? e.farben[funkenFarbe[idx] % e.farben.size()]

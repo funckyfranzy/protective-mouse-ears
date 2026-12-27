@@ -90,9 +90,9 @@
       ]
     },
 
-    // Regenbogen: knallige Regenbogenfarben (nicht aus dem Styleguide) wandern über den Reif
+    // Regenbogen: knallige Regenbogenfarben (nicht aus dem Styleguide) wandern langsam über den Reif
     "regenbogen": {
-      "dauer": 5000,
+      "dauer": 20000,
       "ebenen": [
         { "zone": "alle", "effekt": "regenbogen", "wiederholungen": 1, "helligkeit": [[0, 100]] }
       ]
