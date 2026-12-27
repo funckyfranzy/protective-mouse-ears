@@ -23,15 +23,18 @@
     "nacht":   "#031202"
   },
 
-  // Platzhalter für den 100er-Teststreifen.
+  // Gemessen am echten Haarreif (27.12.2026). LED 0 sitzt an der Box.
   // [von, bis]: von < bis läuft vorwärts, von > bis rückwärts.
-  // [[..],[..]]: mehrere Stränge (z. B. Ohr hoch und wieder runter, Spitze in der Mitte)
+  // [[..],[..]]: mehrere Stränge. Ohren: von beiden Seiten unten bis zur Spitze.
   // ["name", ...]: Gruppe aus anderen Zonen
   "zonen": {
-    "ohr_links":  [0, 29],
-    "mitte":      [30, 69],
-    "ohr_rechts": [99, 70],
-    "ohren":      ["ohr_links", "ohr_rechts"],
+    "anfang":     [0, 11],               // Box bis rechtes Ohr
+    "ohr_rechts": [[12, 23], [34, 23]],  // Spitze: LED 23
+    "mitte":      [35, 41],              // oben zwischen den Ohren
+    "ohr_links":  [[42, 52], [63, 52]],  // Spitze: LED 52
+    "ende":       [64, 99],              // linkes Ohr bis Ende (letzte LED noch nicht gemessen)
+    "ohren":      ["ohr_rechts", "ohr_links"],
+    "reif":       ["anfang", "mitte", "ende"],
     "alle":       [0, 99]
   },
 
@@ -59,6 +62,16 @@
         { "zone": "mitte", "farbe": "creme", "helligkeit": [[0, 25]] },
         { "zone": "ohren", "farbe": ["pink", "orange"], "effekt": "welle", "richtung": "zur_spitze",
           "helligkeit": [[0, 20], [3000, 90], [6000, 20]] }
+      ]
+    },
+
+    "rosa": {
+      "dauer": 3000,
+      "ebenen": [
+        { "zone": "alle", "farbe": "rosa", "helligkeit": [[0, 15]] },
+        { "zone": "ohren", "farbe": ["rosa", "pink"], "effekt": "welle", "richtung": "zur_spitze",
+          "versatz": 1200,
+          "helligkeit": [[0, 20], [1200, 90], [3000, 20]] }
       ]
     },
 

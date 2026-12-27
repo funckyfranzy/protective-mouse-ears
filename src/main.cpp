@@ -76,6 +76,7 @@ bool gestoppt = false;    // "stopp": LEDs aus, bis wieder ein Muster gewählt w
 // Messmodus zum Abzählen der LEDs
 int testModus = 0;  // 0 = aus, 1 = zaehlen, 2 = einzelne LED / Bereich
 int testSchritt = 5, testVon = 0, testBis = 0;
+std::vector<int> testListe;  // Modus 3: einzelne LEDs, z. B. "led 23,52"
 Preferences prefs;
 
 // Automatik (Bewegungssensor)
@@ -331,6 +332,8 @@ static void maleTest() {
       else if (i % 10 == 0) leds[i] = CRGB(0, 255, 0);            // gruen: 10, 20, 30 ...
       else if (i % testSchritt == 0) leds[i] = CRGB(0, 70, 255);  // blau: dazwischen
     }
+  } else if (testModus == 3) {
+    for (int i : testListe) leds[i] = CRGB(255, 255, 255);
   } else {
     for (int i = testVon; i <= testBis; i++) leds[i] = CRGB(255, 255, 255);
   }
@@ -457,6 +460,7 @@ static void hilfe() {
   Serial.println("  zaehlen [n]    Messmodus: jede n-te LED an (Standard 5), zum Abzaehlen");
   Serial.println("  led <n>        nur LED n anmachen");
   Serial.println("  led <a> <b>    LEDs a bis b anmachen");
+  Serial.println("  led <a>,<b>,.. mehrere einzelne LEDs anmachen");
   Serial.println("  hell <0-100>   Helligkeit in Prozent");
   Serial.println("  auto an|aus    Automatik per Bewegungssensor");
   Serial.println("  sensor         Messwerte live anzeigen (Enter = aus)");
@@ -480,6 +484,22 @@ static void befehl(String z) {
   if (z.startsWith("led ") || z.startsWith("bereich ")) {
     String rest = z.substring(z.indexOf(' ') + 1);
     rest.trim();
+    if (rest.indexOf(',') >= 0) {
+      testListe.clear();
+      Serial.print("> Diese LEDs leuchten weiss:");
+      while (rest.length() && testListe.size() < 32) {
+        int n = constrain(rest.toInt(), 0, MAX_LEDS - 1);
+        testListe.push_back(n);
+        Serial.printf(" %d", n);
+        int komma = rest.indexOf(',');
+        if (komma < 0) break;
+        rest = rest.substring(komma + 1);
+        rest.trim();
+      }
+      Serial.println();
+      testModus = 3;
+      return;
+    }
     int leer = rest.indexOf(' ');
     int a = rest.toInt();
     int b = leer > 0 ? rest.substring(leer + 1).toInt() : a;
