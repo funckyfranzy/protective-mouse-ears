@@ -135,10 +135,13 @@
       ]
     },
 
+    // Funkeln: schwacher Petrol-Grund, darüber vereinzelte Funken in petrol, weiß und hellrosa
     "funkeln": {
       "dauer": 1000,
       "ebenen": [
-        { "zone": "alle", "farbe": "petrol", "effekt": "funkeln", "helligkeit": [[0, 10]] }
+        { "zone": "alle", "farbe": "petrol", "helligkeit": [[0, 10]] },
+        { "zone": "alle", "farbe": ["petrol", "petrol", "#FFFFFF", "#FFB6C8"], "effekt": "funkeln",
+          "dichte": 0.004, "einblenden": 30, "abklingen": 242, "addieren": true, "helligkeit": [[0, 0]] }
       ]
     },
 

@@ -66,6 +66,7 @@ struct Ebene {
   uint8_t abklingen = 225;      // nur für funkeln: wie schnell ein Funke verglimmt (größer = langsamer)
   uint8_t einblenden = 0;       // nur für funkeln: 0 = sofort an, sonst Helligkeitsschritt pro Bild beim Aufglimmen
   float wiederholungen = 1;     // nur für regenbogen: wie oft der Regenbogen auf den Strang passt
+  bool addieren = false;        // true = auf die Ebenen darunter addieren statt sie zu ersetzen
 };
 
 struct Muster {
@@ -218,6 +219,7 @@ static bool ladeMuster(const char* text, String& fehler) {
       e.abklingen = constrain(ej["abklingen"] | 225, 1, 254);
       e.einblenden = constrain(ej["einblenden"] | 0, 0, 255);
       e.wiederholungen = ej["wiederholungen"] | 1.0f;
+      e.addieren = ej["addieren"] | false;
 
       if (e.effekt == WELLE) m.laenge = max(m.laenge, m.dauer + e.versatz);
       m.ebenen.push_back(e);
@@ -410,7 +412,7 @@ static void maleMuster(const Muster& m, float t, bool addieren) {
                                                                  : farbeBei(e, p);
           px = CRGB(f.r * h * 255 + 0.5f, f.g * h * 255 + 0.5f, f.b * h * 255 + 0.5f);
         }
-        if (addieren) leds[idx] += px;
+        if (addieren || e.addieren) leds[idx] += px;
         else leds[idx] = px;
       }
     }
