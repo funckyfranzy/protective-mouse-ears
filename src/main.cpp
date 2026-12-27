@@ -64,6 +64,7 @@ struct Ebene {
   float versatz = 0;  // ms, nur für welle
   float dichte = 0;   // nur für funkeln: Wahrscheinlichkeit pro LED und Bild
   uint8_t abklingen = 225;      // nur für funkeln: wie schnell ein Funke verglimmt (größer = langsamer)
+  uint8_t einblenden = 0;       // nur für funkeln: 0 = sofort an, sonst Helligkeitsschritt pro Bild beim Aufglimmen
   float wiederholungen = 1;     // nur für regenbogen: wie oft der Regenbogen auf den Strang passt
 };
 
@@ -80,6 +81,7 @@ struct Muster {
 CRGB leds[MAX_LEDS];
 uint8_t funken[MAX_LEDS];
 uint8_t funkenFarbe[MAX_LEDS];  // bei bunten Funken: welche Farbe aus der Liste
+bool funkenSteigt[MAX_LEDS];    // Funke glimmt gerade auf (bei einblenden > 0)
 int anzahl = 0;
 
 std::vector<Muster> alleMuster;
@@ -213,6 +215,7 @@ static bool ladeMuster(const char* text, String& fehler) {
       e.versatz = ej["versatz"] | (m.einmalig ? m.dauer / 2 : m.dauer);
       e.dichte = ej["dichte"] | 0.01f;
       e.abklingen = constrain(ej["abklingen"] | 225, 1, 254);
+      e.einblenden = constrain(ej["einblenden"] | 0, 0, 255);
       e.wiederholungen = ej["wiederholungen"] | 1.0f;
 
       if (e.effekt == WELLE) m.laenge = max(m.laenge, m.dauer + e.versatz);
@@ -357,9 +360,17 @@ static void maleMuster(const Muster& m, float t, bool addieren) {
         float h = werteKurve(e.kurve, tt);
 
         if (e.effekt == FUNKELN) {
-          if (random(10000) < e.dichte * 10000) {
-            funken[idx] = 255;
+          if (funkenSteigt[idx]) {
+            funken[idx] = qadd8(funken[idx], e.einblenden);
+            if (funken[idx] == 255) funkenSteigt[idx] = false;
+          } else if (funken[idx] < 8 && random(10000) < e.dichte * 10000) {  // neuer Funke
             funkenFarbe[idx] = random(e.farben.size());
+            if (e.einblenden) {
+              funken[idx] = 1;
+              funkenSteigt[idx] = true;
+            } else {
+              funken[idx] = 255;
+            }
           } else {
             funken[idx] = scale8(funken[idx], e.abklingen);
           }
@@ -404,6 +415,7 @@ static void setzeMuster(int i, bool speichern = true) {
   aktuell = i;
   startAktuell = millis();
   memset(funken, 0, sizeof(funken));
+  memset(funkenSteigt, 0, sizeof(funkenSteigt));
   Serial.printf("> Muster: %s\n", alleMuster[i].name.c_str());
   if (speichern) prefs.putString("muster", alleMuster[i].name);
 }

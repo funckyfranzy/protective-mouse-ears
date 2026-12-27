@@ -61,12 +61,12 @@
       ]
     },
 
-    // Glühwürmchen: fast dunkel, hier und da glimmt langsam ein gelb-grüner Punkt auf
+    // Glühwürmchen: fast dunkel, vereinzelt glimmt langsam ein gelb-grüner Punkt auf und verglimmt wieder
     "gluehwuermchen": {
       "dauer": 1000,
       "ebenen": [
         { "zone": "alle", "farbe": ["gelb", "gruen", "gelb"], "effekt": "funkeln",
-          "dichte": 0.004, "abklingen": 248, "helligkeit": [[0, 0]] }
+          "dichte": 0.0012, "einblenden": 5, "abklingen": 252, "helligkeit": [[0, 0]] }
       ]
     },
 
