@@ -10,10 +10,11 @@ Muster werden per **WLAN vom Handy** gewechselt (kein Taster nötig).
 **rosa** 💗, funkeln, ohrenzucken. Bewegungssensor wird erkannt. Steuerung bisher nur per Laptop/USB.
 
 ### 1. Bedienung per Handy (als Nächstes)
-- [ ] Firmware: Bluetooth (BLE), gleiche Befehle wie in der Konsole
-- [ ] **Schutz:** Koppeln mit 6-stelliger PIN, sonst kann jede*r auf dem Congress die Ohren steuern
-- [ ] Steuer-Seite im 40C3-Look auf GitHub Pages, Chrome auf Android, als App auf dem Startbildschirm
-- [ ] Auf der Seite: Muster wählen, Helligkeit, An/Aus, Automatik an/aus, Zucken auslösen, Status
+- [x] Firmware: Bluetooth (BLE) „Mausohren“, gleiche Befehle wie in der Konsole, dazu `farbe <wert>`
+- [x] **Schutz:** Koppeln mit 6-stelliger PIN (steht in `src/geheim.h`, nicht auf GitHub)
+- [x] Steuer-Seite im 40C3-Look: https://funckyfranzy.github.io/protective-mouse-ears/ (Code in `docs/`)
+- [x] Auf der Seite: Muster, Farbe (Styleguide + eigene), Helligkeit, An/Aus, Automatik, Zucken, Status
+- [ ] Am Handy testen: koppeln, alles durchprobieren, als App auf den Startbildschirm
 - [ ] Test ohne Laptop: Powerbank + Handy
 
 ### 2. Bewegungssensor verbessern
